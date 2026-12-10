@@ -1,0 +1,29 @@
+# Newsstand — Domain Glossary
+
+Terms as this project uses them. Glossary only: no implementation detail, no decisions.
+
+## Article
+
+One news item from one outlet, as stored by Newsstand. Has a headline, a short summary, a publication time, an optional image, a League label, a slug, and a link to the original on the outlet's site.
+
+An Article is a record *about* a story and a pointer to it. It is never the outlet's full text.
+
+Two outlets covering the same story produce two Articles; Newsstand does not merge them.
+
+## Source
+
+A configured outlet feed that Articles come from (for example the BBC Sport football feed). Articles are attributed to exactly one Source, and "filter by outlet" means "filter by Source".
+
+## League
+
+The competition an Article is about, held as a plain filterable label rather than an entity.
+
+A League currently has no owner, no fixtures, and no table of its own. Articles whose League cannot be determined carry an explicit catch-all label rather than a guess or a blank.
+
+## Feed
+
+The reader-facing, newest-first list of Articles, optionally narrowed by League and Source. Not to be confused with a Source's RSS feed, which is an input, not something readers see.
+
+## Outlet
+
+The publication a Source belongs to, as readers know it (BBC Sport, ESPN, the Guardian). Used in reader-facing language; Source is the stored thing.
