@@ -1,0 +1,61 @@
+[tools]
+go = "1.27"
+node = "24"
+pnpm = "10"
+sqlc = "latest"
+"go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "latest"
+"go:github.com/pressly/goose/v3/cmd/goose" = "latest"
+
+[env]
+_.file = ".env"
+
+[tasks."db:up"]
+description = "Start local PostgreSQL container"
+run = "docker compose up -d postgres"
+
+[tasks."db:down"]
+description = "Stop local Docker containers"
+run = "docker compose down"
+
+[tasks."db:migrate"]
+description = "Apply SQL migrations with goose"
+run = 'goose -dir apps/api/db/migrations postgres "${DATABASE_URL:-postgres://newsstand:newsstand@localhost:5432/newsstand?sslmode=disable}" up'
+
+[tasks."gen:api"]
+description = "Generate Go API types and Gin server interfaces from OpenAPI"
+dir = "apps/api"
+run = "oapi-codegen -config oapi-codegen.yaml ../../contracts/openapi.yaml"
+
+[tasks."gen:sqlc"]
+description = "Generate type-safe Go DB code from SQL queries"
+run = "sqlc generate -f apps/api/sqlc.yaml"
+
+[tasks."gen:web"]
+description = "Generate TypeScript API types from OpenAPI"
+run = "pnpm --filter @newsstand/web run gen:api"
+
+[tasks.gen]
+description = "Run all code generators (OpenAPI + sqlc)"
+depends = ["gen:api", "gen:sqlc", "gen:web"]
+
+[tasks.api]
+description = "Run Go Gin API server locally"
+dir = "apps/api"
+run = "go run ./cmd/server"
+
+[tasks.web]
+description = "Run Next.js dev server locally"
+run = "pnpm --filter @newsstand/web dev"
+
+[tasks."test:api"]
+description = "Run Go API tests"
+dir = "apps/api"
+run = "go test ./..."
+
+[tasks."test:web"]
+description = "Run Next.js lint and typecheck"
+run = "pnpm --filter @newsstand/web lint && pnpm --filter @newsstand/web typecheck"
+
+[tasks.test]
+description = "Run all checks across API and Web"
+depends = ["test:api", "test:web"]

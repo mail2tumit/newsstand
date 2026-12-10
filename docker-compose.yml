@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: newsstand-postgres
+    environment:
+      POSTGRES_USER: newsstand
+      POSTGRES_PASSWORD: newsstand
+      POSTGRES_DB: newsstand
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newsstand -d newsstand"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

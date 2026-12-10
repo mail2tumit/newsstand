@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: Newsstand API
+  version: 0.1.0
+  description: Football news and community REST API contract.
+servers:
+  - url: http://localhost:8080
+    description: Local Go Gin server
+paths:
+  /api/v1/healthz:
+    get:
+      operationId: getHealthz
+      summary: Service and database health check
+      tags:
+        - System
+      responses:
+        "200":
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Service is running but database is unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - service
+        - database
+        - timestamp
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          type: string
+          example: newsstand-api
+        database:
+          type: string
+          enum: [up, down]
+        timestamp:
+          type: string
+          format: date-time

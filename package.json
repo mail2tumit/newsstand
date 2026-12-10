@@ -1,0 +1,11 @@
+{
+  "name": "newsstand",
+  "private": true,
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @newsstand/web dev",
+    "lint:web": "pnpm --filter @newsstand/web lint",
+    "typecheck:web": "pnpm --filter @newsstand/web typecheck",
+    "build:web": "pnpm --filter @newsstand/web build"
+  }
+}

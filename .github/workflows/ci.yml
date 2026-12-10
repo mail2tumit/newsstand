@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  api:
+    name: Go API (tests + codegen check)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Install codegen tools
+        run: |
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+
+      - name: Verify generated Go code is up to date
+        run: |
+          oapi-codegen -config oapi-codegen.yaml ../../contracts/openapi.yaml
+          sqlc generate -f sqlc.yaml
+          git diff --exit-code internal/api internal/db
+
+      - name: Run Go tests
+        run: go test -v ./...
+
+  web:
+    name: Next.js Web (lint + typecheck + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify TypeScript API types are up to date
+        run: |
+          pnpm run gen:api
+          git diff --exit-code src/lib/api/schema.d.ts
+
+      - name: Lint & Typecheck
+        run: |
+          pnpm lint
+          pnpm typecheck
+
+      - name: Build Next.js app
+        run: pnpm build
