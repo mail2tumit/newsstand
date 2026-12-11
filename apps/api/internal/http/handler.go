@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/tumit/newsstand/apps/api/internal/api"
+	"github.com/tumit/newsstand/apps/api/internal/auth"
 	"github.com/tumit/newsstand/apps/api/internal/db"
+	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
 
 const (
@@ -42,25 +44,106 @@ type MatchStore interface {
 	GetMatchByID(ctx context.Context, id int64) (db.GetMatchByIDRow, error)
 }
 
+// CommunityStore is the seam for users, comments, reactions, and teams.
+type CommunityStore interface {
+	UpsertUserByGoogleSubject(ctx context.Context, arg db.UpsertUserByGoogleSubjectParams) (int64, error)
+	GetUserByID(ctx context.Context, id int64) (db.GetUserByIDRow, error)
+	SetFavoriteTeam(ctx context.Context, arg db.SetFavoriteTeamParams) error
+	ListTeams(ctx context.Context) ([]db.ListTeamsRow, error)
+	ListTopLevelComments(ctx context.Context, arg db.ListTopLevelCommentsParams) ([]db.ListTopLevelCommentsRow, error)
+	ListReplies(ctx context.Context, parentIds []int64) ([]db.ListRepliesRow, error)
+	GetCommentByID(ctx context.Context, id int64) (db.GetCommentByIDRow, error)
+	CreateComment(ctx context.Context, arg db.CreateCommentParams) (int64, error)
+	UpdateCommentBody(ctx context.Context, arg db.UpdateCommentBodyParams) error
+	DeleteComment(ctx context.Context, id int64) error
+	CountReactions(ctx context.Context, arg db.CountReactionsParams) (int64, error)
+	ViewerUpvoted(ctx context.Context, arg db.ViewerUpvotedParams) (bool, error)
+	UpsertArticleReaction(ctx context.Context, arg db.UpsertArticleReactionParams) error
+	UpsertMatchReaction(ctx context.Context, arg db.UpsertMatchReactionParams) error
+	DeleteArticleReaction(ctx context.Context, arg db.DeleteArticleReactionParams) error
+	DeleteMatchReaction(ctx context.Context, arg db.DeleteMatchReactionParams) error
+}
+
 // Store is everything the HTTP layer needs from the database.
 type Store interface {
 	DBPinger
 	ArticleStore
 	MatchStore
+	CommunityStore
 }
 
 // Handler implements the OpenAPI-generated ServerInterface.
 type Handler struct {
 	db  Store
 	now func() time.Time
+
+	// Auth and bot-defense dependencies, set via options. Zero values mean
+	// the feature is unconfigured: sign-in reports unavailable, Turnstile
+	// checks are skipped, and rate limits are off.
+	sessionSecret   []byte
+	googleClientID  string
+	google          auth.GoogleProvider
+	turnstile       auth.TurnstileVerifier
+	secureCookie    bool
+	commentLimiter  *ratelimit.Limiter
+	reactionLimiter *ratelimit.Limiter
+	stateFunc       func() string
+}
+
+// Option configures a Handler.
+type Option func(*Handler)
+
+// WithSessionSecret enables session signing/verification and records the
+// Google client ID used to build consent redirects.
+func WithSessionSecret(secret []byte, googleClientID string) Option {
+	return func(h *Handler) {
+		h.sessionSecret = secret
+		h.googleClientID = googleClientID
+	}
+}
+
+// WithGoogleProvider installs the Google exchange/profile provider.
+func WithGoogleProvider(p auth.GoogleProvider) Option {
+	return func(h *Handler) { h.google = p }
+}
+
+// WithTurnstileVerifier installs bot verification; nil leaves it skipped.
+func WithTurnstileVerifier(v auth.TurnstileVerifier) Option {
+	return func(h *Handler) { h.turnstile = v }
+}
+
+// WithSecureCookie requires the Secure attribute on auth cookies.
+func WithSecureCookie(secure bool) Option {
+	return func(h *Handler) { h.secureCookie = secure }
+}
+
+// WithRateLimiters installs the per-IP write limiters (either may be nil).
+func WithRateLimiters(comments, reactions *ratelimit.Limiter) Option {
+	return func(h *Handler) {
+		h.commentLimiter = comments
+		h.reactionLimiter = reactions
+	}
+}
+
+// WithStateFunc overrides OAuth state generation (tests).
+func WithStateFunc(f func() string) Option {
+	return func(h *Handler) { h.stateFunc = f }
 }
 
 // NewHandler constructs a Handler with its required dependencies.
-func NewHandler(store Store) *Handler {
-	return &Handler{
+func NewHandler(store Store, opts ...Option) *Handler {
+	h := &Handler{
 		db:  store,
 		now: func() time.Time { return time.Now().UTC() },
 	}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
+}
+
+func (h *Handler) googleConfigured() bool {
+	return len(h.sessionSecret) > 0 && h.googleClientID != "" && h.google != nil
 }
 
 // NewRouter builds the Gin engine and registers OpenAPI routes.

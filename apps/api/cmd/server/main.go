@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/tumit/newsstand/apps/api/internal/auth"
 	"github.com/tumit/newsstand/apps/api/internal/config"
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	httpapi "github.com/tumit/newsstand/apps/api/internal/http"
+	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
 
 func main() {
@@ -32,7 +34,29 @@ func main() {
 	}
 
 	queries := db.New(pool)
-	router := httpapi.NewRouter(httpapi.NewHandler(queries))
+
+	// Auth and bot defense are server-only: secrets load here, never in the
+	// worker, and absent credentials degrade loudly instead of crashing.
+	authCfg := config.LoadAuth()
+	opts := []httpapi.Option{
+		httpapi.WithSessionSecret([]byte(authCfg.SessionSecret), authCfg.GoogleClientID),
+		httpapi.WithSecureCookie(authCfg.SecureCookie),
+		httpapi.WithRateLimiters(ratelimit.New(10, nil), ratelimit.New(60, nil)),
+	}
+	if authCfg.GoogleConfigured() {
+		opts = append(opts, httpapi.WithGoogleProvider(&auth.HTTPGoogleProvider{
+			ClientID:     authCfg.GoogleClientID,
+			ClientSecret: authCfg.GoogleClientSecret,
+		}))
+	} else {
+		log.Println("warning: Google sign-in not configured (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET/SESSION_SECRET); login will report unavailable")
+	}
+	if authCfg.TurnstileSecret != "" {
+		opts = append(opts, httpapi.WithTurnstileVerifier(&auth.HTTPTurnstileVerifier{Secret: authCfg.TurnstileSecret}))
+	} else {
+		log.Println("warning: TURNSTILE_SECRET_KEY unset; bot verification skipped (local development only)")
+	}
+	router := httpapi.NewRouter(httpapi.NewHandler(queries, opts...))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
