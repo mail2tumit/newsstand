@@ -10,18 +10,20 @@ The Google exchange/profile calls sit behind a small injected interface over an 
 
 **Blocked by:** none.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A migration creates the `users` table with the Google subject unique, profile fields, a nullable favourite-team reference to teams, and timestamps; generated queries upsert a user by subject and read one by ID.
-- [ ] Login redirects to Google with a `state` value bound to a short-lived cookie; the callback rejects a mismatched or missing state, exchanges the code, and upserts the user by subject, refreshing email, name, and avatar on repeat sign-ins.
-- [ ] The callback redirects to the web origin recorded at login time; a tampered return path is not honored.
-- [ ] On success the response sets the session cookie with `HttpOnly`, `SameSite=Lax`, `Path=/`, seven-day expiry, and `Secure` outside local development; no token appears in any response body or redirect URL.
-- [ ] The "who am I" read returns the signed-in user (including favourite team) with a valid session and 401 without one; logout clears the cookie and succeeds even when already signed out.
-- [ ] An expired, malformed, or wrongly signed cookie reads as anonymous (401 on this endpoint) rather than an error, and existing anonymous reads are unaffected.
-- [ ] Google credentials and the signing secret load from API-server-only configuration and are documented as empty placeholders in `.env.example`; nothing secret is added to web-visible or shared configuration.
-- [ ] With Google credentials unset, login and callback return 503 with a clear log line, and the feed, Match Center, health check, and workers behave exactly as before.
-- [ ] Tests drive the router with a fake store, fake Google provider, and fixed clock: login redirect shape, state rejection, callback upsert and cookie attributes, who-am-I with/without/expired session, logout, and the credentials-absent path. Provider-client tests use a local test server; no network or real credentials anywhere.
-- [ ] `CONTEXT.md` defines User (and favourite Team usage) in the project's voice.
-- [ ] Go tests, `go vet`, `gofmt`, typecheck, and the build pass, with generated types regenerated on both sides and no hand-written duplicates.
+- [x] A migration creates the `users` table with the Google subject unique, profile fields, a nullable favourite-team reference to teams, and timestamps; generated queries upsert a user by subject and read one by ID.
+- [x] Login redirects to Google with a `state` value bound to a short-lived cookie; the callback rejects a mismatched or missing state, exchanges the code, and upserts the user by subject, refreshing email, name, and avatar on repeat sign-ins.
+- [x] The callback redirects to the web origin recorded at login time; a tampered return path is not honored.
+- [x] On success the response sets the session cookie with `HttpOnly`, `SameSite=Lax`, `Path=/`, seven-day expiry, and `Secure` outside local development; no token appears in any response body or redirect URL.
+- [x] The "who am I" read returns the signed-in user (including favourite team) with a valid session and 401 without one; logout clears the cookie and succeeds even when already signed out.
+- [x] An expired, malformed, or wrongly signed cookie reads as anonymous (401 on this endpoint) rather than an error, and existing anonymous reads are unaffected.
+- [x] Google credentials and the signing secret load from API-server-only configuration and are documented as empty placeholders in `.env.example`; nothing secret is added to web-visible or shared configuration.
+- [x] With Google credentials unset, login and callback return 503 with a clear log line, and the feed, Match Center, health check, and workers behave exactly as before.
+- [x] Tests drive the router with a fake store, fake Google provider, and fixed clock: login redirect shape, state rejection, callback upsert and cookie attributes, who-am-I with/without/expired session, logout, and the credentials-absent path. Provider-client tests use a local test server; no network or real credentials anywhere.
+- [x] `CONTEXT.md` defines User (and favourite Team usage) in the project's voice.
+- [x] Go tests, `go vet`, `gofmt`, typecheck, and the build pass, with generated types regenerated on both sides and no hand-written duplicates.
 
 ## Comments
+
+Resolved by f5c928f and eea4aff; callback-503, return-path, and secret-guard fixes in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).

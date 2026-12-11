@@ -8,16 +8,18 @@ Favourite team is set or cleared through a "my profile" write on the signed-in u
 
 **Blocked by:** 01 (users, Google sign-in, and session). Runs independently of 02, though both extend the same contract, so landings should be sequenced to avoid regenerating over each other.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A migration creates `reactions` with user reference, a kind constrained to `upvote`, exactly one of Article/match target under a check constraint, uniqueness per (user, kind, target), and an index supporting per-target counts.
-- [ ] Setting an upvote on an Article or a match creates exactly one reaction row; repeating the call succeeds without duplicating; withdrawing removes it and is idempotent when already withdrawn.
-- [ ] Each reaction write returns the target's resulting count and the viewer's upvoted state, and the thread list payload carries the same count per target.
-- [ ] Unauthenticated reaction writes return 401; unknown Article or match targets return 404; counts are readable anonymously.
-- [ ] A signed-in user can set their favourite Team to an existing team and clear it back to unset; the who-am-I read and the author/badge fields on comment payloads reflect both transitions.
-- [ ] Setting a favourite Team that does not exist is rejected and leaves the previous value untouched.
-- [ ] A teams list read returns every stored team (identity, name, short name, crest) ordered by name for the picker UI.
-- [ ] Tests drive the router with a fake store and fake session: idempotent set/withdraw for both target kinds, count and viewer-state correctness, 401/404 boundaries, favourite-team set/clear/invalid, and teams list shape. No database, no network.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
+- [x] A migration creates `reactions` with user reference, a kind constrained to `upvote`, exactly one of Article/match target under a check constraint, uniqueness per (user, kind, target), and an index supporting per-target counts.
+- [x] Setting an upvote on an Article or a match creates exactly one reaction row; repeating the call succeeds without duplicating; withdrawing removes it and is idempotent when already withdrawn.
+- [x] Each reaction write returns the target's resulting count and the viewer's upvoted state, and the thread list payload carries the same count per target.
+- [x] Unauthenticated reaction writes return 401; unknown Article or match targets return 404; counts are readable anonymously.
+- [x] A signed-in user can set their favourite Team to an existing team and clear it back to unset; the who-am-I read and the author/badge fields on comment payloads reflect both transitions.
+- [x] Setting a favourite Team that does not exist is rejected and leaves the previous value untouched.
+- [x] A teams list read returns every stored team (identity, name, short name, crest) ordered by name for the picker UI.
+- [x] Tests drive the router with a fake store and fake session: idempotent set/withdraw for both target kinds, count and viewer-state correctness, 401/404 boundaries, favourite-team set/clear/invalid, and teams list shape. No database, no network.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
 
 ## Comments
+
+Resolved by f5c928f and eea4aff; withdraw-ungating fix in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).

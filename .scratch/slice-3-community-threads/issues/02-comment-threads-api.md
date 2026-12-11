@@ -8,17 +8,19 @@ Edit and delete are owner-only: acting on another user's comment returns 403 (co
 
 **Blocked by:** 01 (users, Google sign-in, and session).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A migration creates `comments` with an author reference, bounded body, timestamps, an optional self-referencing parent, and exactly one of Article/match target under a check constraint, plus indexes for thread reads by target and by parent.
-- [ ] The thread list for an Article slug and for a match ID returns top-level comments in a stable order with direct replies nested, author name/avatar, favourite-team badge data, and body bound rejections (empty or over 2000 characters after trimming) on create and edit.
-- [ ] An unauthenticated create, edit, or delete returns 401; an authenticated reader can create a top-level comment and a reply on either target kind.
-- [ ] Creating a reply validates the parent server-side: nonexistent parent, a parent that is itself a reply, and a parent on a different target are each rejected, and no row is written.
-- [ ] Unknown Article or match targets return 404 on list and create; nothing is written against a missing target.
-- [ ] Only the author can edit a comment (body updates, edit timestamp moves) or delete it; another signed-in user's attempt returns 403 and leaves the row untouched.
-- [ ] Deleting a top-level comment also deletes its direct replies; deleting a reply leaves its parent and siblings intact.
-- [ ] Viewer-aware fields are correct: the author sees `mine` on their own comments, anonymous readers never do, and an expired session reads as anonymous rather than erroring.
-- [ ] Tests drive the router with a fake store and a fake session: thread shape and ordering for both target kinds, reply-shape rejections, 401/403/404 boundaries, validation, delete cascade, and that every rejected write changed nothing. No database, no network.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
+- [x] A migration creates `comments` with an author reference, bounded body, timestamps, an optional self-referencing parent, and exactly one of Article/match target under a check constraint, plus indexes for thread reads by target and by parent.
+- [x] The thread list for an Article slug and for a match ID returns top-level comments in a stable order with direct replies nested, author name/avatar, favourite-team badge data, and body bound rejections (empty or over 2000 characters after trimming) on create and edit.
+- [x] An unauthenticated create, edit, or delete returns 401; an authenticated reader can create a top-level comment and a reply on either target kind.
+- [x] Creating a reply validates the parent server-side: nonexistent parent, a parent that is itself a reply, and a parent on a different target are each rejected, and no row is written.
+- [x] Unknown Article or match targets return 404 on list and create; nothing is written against a missing target.
+- [x] Only the author can edit a comment (body updates, edit timestamp moves) or delete it; another signed-in user's attempt returns 403 and leaves the row untouched.
+- [x] Deleting a top-level comment also deletes its direct replies; deleting a reply leaves its parent and siblings intact.
+- [x] Viewer-aware fields are correct: the author sees `mine` on their own comments, anonymous readers never do, and an expired session reads as anonymous rather than erroring.
+- [x] Tests drive the router with a fake store and a fake session: thread shape and ordering for both target kinds, reply-shape rejections, 401/403/404 boundaries, validation, delete cascade, and that every rejected write changed nothing. No database, no network.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
 
 ## Comments
+
+Resolved by f5c928f and eea4aff; target refactor in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).

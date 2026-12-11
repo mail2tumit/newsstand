@@ -8,15 +8,17 @@ Closing the slice means proving the whole shape holds together: sections for loa
 
 **Blocked by:** 03 (upvote reactions and favourite team API), 05 (article page community UI — components being reused).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The match page shows its comment thread (with replies and favourite-team badges) and upvote count/state, readable anonymously, reusing the article page's community components against the match endpoints.
-- [ ] Posting, replying, editing own comments, deleting own comments, and toggling the upvote all work on the match page with the same optimistic update and rollback-on-error behavior as the article page, including Turnstile tokens on gated writes.
-- [ ] Replies on the match page stop at one level: a reply carries no reply action, matching the API's rejection rules.
-- [ ] A signed-in reader can pick a favourite Team from the teams list and clear it; the choice applies optimistically, rolls back on failure, and the badge shows or disappears beside their name afterward.
-- [ ] Signed-out readers see sign-in prompts in place of the composer, reaction action, and favourite-team picker, with sign-in returning them to the match.
-- [ ] Loading, empty-thread, error-with-retry, and the existing match not-found states all render deliberately, and community content is list markup with descriptive labels that reflows to one column on phones.
-- [ ] Regression pass: the feed, article pages, `/matches` list, health check, and worker jobs behave identically to before this slice, with and without a session; no secret of any kind appears in the browser bundle or in any client-visible configuration beyond the public Turnstile site key.
-- [ ] Lint, typecheck, and build pass, and the full Go suite (`go test`, `go vet`, `gofmt`) passes against the regenerated contract types.
+- [x] The match page shows its comment thread (with replies and favourite-team badges) and upvote count/state, readable anonymously, reusing the article page's community components against the match endpoints.
+- [x] Posting, replying, editing own comments, deleting own comments, and toggling the upvote all work on the match page with the same optimistic update and rollback-on-error behavior as the article page, including Turnstile tokens on gated writes.
+- [x] Replies on the match page stop at one level: a reply carries no reply action, matching the API's rejection rules.
+- [x] A signed-in reader can pick a favourite Team from the teams list and clear it; the choice applies optimistically, rolls back on failure, and the badge shows or disappears beside their name afterward.
+- [x] Signed-out readers see sign-in prompts in place of the composer, reaction action, and favourite-team picker, with sign-in returning them to the match.
+- [x] Loading, empty-thread, error-with-retry, and the existing match not-found states all render deliberately, and community content is list markup with descriptive labels that reflows to one column on phones.
+- [x] Regression pass: the feed, article pages, `/matches` list, health check, and worker jobs behave identically to before this slice, with and without a session; no secret of any kind appears in the browser bundle or in any client-visible configuration beyond the public Turnstile site key.
+- [x] Lint, typecheck, and build pass, and the full Go suite (`go test`, `go vet`, `gofmt`) passes against the regenerated contract types.
 
 ## Comments
+
+Resolved by 977c418; picker-clear fix in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).

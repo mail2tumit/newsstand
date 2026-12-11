@@ -8,7 +8,7 @@ The shared navigation gains the auth state: sign-in link when signed out, the re
 
 **Blocked by:** 02 (comment threads API), 04 (bot defense). Favourite-team badge data arrives via 03's payloads, transitively.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] TanStack Query is installed and provided for the community islands only; the article body stays a Server Component with its existing revalidation and metadata untouched.
 - [x] The article page shows the comment thread (top-level comments with nested replies, author names, and favourite-team badges where present) and the upvote count/state, readable without signing in.
@@ -22,3 +22,5 @@ The shared navigation gains the auth state: sign-in link when signed out, the re
 - [x] Lint, typecheck, and build pass; no UI test framework is added, and no authenticated response is served from ISR cache.
 
 ## Comments
+
+Resolved by 743d3f0 (plus 5335a7f); withdraw-ungating fix in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).

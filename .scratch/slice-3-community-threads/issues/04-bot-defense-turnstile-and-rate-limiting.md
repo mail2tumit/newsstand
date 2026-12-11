@@ -8,15 +8,17 @@ Independently, a per-IP rate limiter in the API bounds write frequency: 10 comme
 
 **Blocked by:** 02 (comment threads API), 03 (upvote reactions and favourite team API).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Comment creation and reaction writes require a Turnstile token that the API verifies server-side before writing; the token is accepted in the write payload and never echoed back.
-- [ ] Invalid tokens and an unreachable verifier fail closed: the write is rejected, an error is returned, and the fake store shows no new comment or reaction.
-- [ ] With no Turnstile secret configured, verification is skipped with a warning log line, writes proceed, and the posture is documented where the placeholder lives so it cannot be mistaken for production configuration.
-- [ ] The Turnstile secret is API-server-only configuration; only the public site key is documented for the web app, with empty placeholders in `.env.example` and no real keys anywhere in the repo.
-- [ ] Per-IP limiting bounds comment creations to 10/minute and reaction writes to 60/minute by default; exceeding either returns 429 with a retry hint and writes nothing, while other IPs and read traffic are unaffected.
-- [ ] Edit, delete, and favourite-team writes are not Turnstile-gated (ownership and session already gate them), but their rate behavior, if any, is whatever this ticket documents explicitly.
-- [ ] Tests use a fake verifier and a controllable clock at the HTTP seam — valid, invalid, missing, and verifier-down tokens; limit exceeded per bucket and per IP; rejected writes leave the store unchanged — plus `httptest` coverage of the verifier client's request shape, decoding, and error mapping. No network, no real keys.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass.
+- [x] Comment creation and reaction writes require a Turnstile token that the API verifies server-side before writing; the token is accepted in the write payload and never echoed back.
+- [x] Invalid tokens and an unreachable verifier fail closed: the write is rejected, an error is returned, and the fake store shows no new comment or reaction.
+- [x] With no Turnstile secret configured, verification is skipped with a warning log line, writes proceed, and the posture is documented where the placeholder lives so it cannot be mistaken for production configuration.
+- [x] The Turnstile secret is API-server-only configuration; only the public site key is documented for the web app, with empty placeholders in `.env.example` and no real keys anywhere in the repo.
+- [x] Per-IP limiting bounds comment creations to 10/minute and reaction writes to 60/minute by default; exceeding either returns 429 with a retry hint and writes nothing, while other IPs and read traffic are unaffected.
+- [x] Edit, delete, and favourite-team writes are not Turnstile-gated (ownership and session already gate them), but their rate behavior, if any, is whatever this ticket documents explicitly.
+- [x] Tests use a fake verifier and a controllable clock at the HTTP seam — valid, invalid, missing, and verifier-down tokens; limit exceeded per bucket and per IP; rejected writes leave the store unchanged — plus `httptest` coverage of the verifier client's request shape, decoding, and error mapping. No network, no real keys.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass.
 
 ## Comments
+
+Resolved by eea4aff; skip/limiter/withdraw tests and fixes in 3784c2f (see /tmp/newsstand-slice3/fixes-report.md).
