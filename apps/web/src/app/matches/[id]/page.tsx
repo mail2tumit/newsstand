@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CommunitySection } from "@/components/community/community-section";
 import { KickoffTime } from "@/components/kickoff-time";
 import { getMatch, type Team } from "@/lib/api/client";
 import { formatKickoffUTC, statusLabel } from "@/lib/matches";
@@ -126,6 +127,8 @@ export default async function MatchDetailPage({ params }: MatchPageProps) {
           your timezone once the page loads.
         </p>
       </article>
+
+      <CommunitySection target={{ kind: "match", id: match.id }} />
     </main>
   );
 }
