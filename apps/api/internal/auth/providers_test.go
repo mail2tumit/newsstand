@@ -78,13 +78,13 @@ func TestHTTPTurnstileVerifier(t *testing.T) {
 			t.Fatalf("want %v, got %v", tc.want, err)
 		}
 	}
-	if err := (&HTTPTurnstileVerifier{Secret: "x"}).Verify(context.Background(), ""); !errors.Is(err, ErrTurnstileInvalid) {
+	if err := (&HTTPTurnstileVerifier{Secret: "x"}).Verify(context.Background(), ""); !errors.Is(err, ErrTurnstileTokenMissing) {
 		t.Fatalf("empty token err = %v", err)
 	}
 }
 
 func TestSessionSignVerifyExpiry(t *testing.T) {
-	secret := []byte("shh")
+	secret := []byte("session-secret-for-tests-must-be-long")
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	tok, err := SignSession(secret, 42, now)
 	if err != nil {
@@ -102,5 +102,24 @@ func TestSessionSignVerifyExpiry(t *testing.T) {
 	}
 	if _, err := VerifySession(secret, tok+"x", now); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("tampered err = %v", err)
+	}
+}
+
+func TestSessionSecretTooShortRejected(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	short := []byte("shh")
+	if _, err := SignSession(short, 42, now); err == nil {
+		t.Fatal("signing with a short secret should fail")
+	}
+	long := []byte("session-secret-for-tests-must-be-long")
+	tok, err := SignSession(long, 42, now)
+	if err != nil {
+		t.Fatalf("signing with a long secret: %v", err)
+	}
+	if _, err := VerifySession(short, tok, now); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("verify with short secret err = %v", err)
+	}
+	if _, err := VerifySession(nil, tok, now); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("verify with empty secret err = %v", err)
 	}
 }

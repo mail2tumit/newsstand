@@ -20,6 +20,12 @@ type TurnstileVerifier interface {
 }
 
 var (
+	// ErrTurnstileTokenMissing means the write arrived with no token at
+	// all — the client never obtained one. It is distinct from a token
+	// Cloudflare rejected; a nil verifier in the HTTP layer skips Verify
+	// entirely, so reaching Verify with an empty token means a configured
+	// verifier was handed nothing.
+	ErrTurnstileTokenMissing = errors.New("turnstile token missing")
 	// ErrTurnstileInvalid means Cloudflare answered and rejected the token.
 	ErrTurnstileInvalid = errors.New("turnstile token invalid")
 	// ErrTurnstileUnavailable means the check could not be completed; the
@@ -43,7 +49,7 @@ type turnstileResponse struct {
 
 func (v *HTTPTurnstileVerifier) Verify(ctx context.Context, token string) error {
 	if strings.TrimSpace(token) == "" {
-		return ErrTurnstileInvalid
+		return ErrTurnstileTokenMissing
 	}
 	timeout := v.Timeout
 	if timeout == 0 {

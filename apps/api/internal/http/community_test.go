@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +18,10 @@ import (
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
+
+// testSessionSecret signs test sessions; it clears the minimum secret
+// length auth.SignSession enforces (>= auth.MinSessionSecretBytes).
+var testSessionSecret = []byte("test-secret-for-signing-tests-only")
 
 type fakeGoogle struct{ profile auth.GoogleProfile }
 
@@ -43,7 +48,7 @@ func communityRouter(t *testing.T, store *stubStore, opts ...Option) *gin.Engine
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	base := []Option{
-		WithSessionSecret([]byte("test-secret"), "client-id"),
+		WithSessionSecret(testSessionSecret, "client-id"),
 		WithGoogleProvider(fakeGoogle{profile: auth.GoogleProfile{Subject: "g1", Email: "a@example.com", Name: "Ada Fan", AvatarURL: "https://x/a.png"}}),
 		WithStateFunc(func() string { return "test-state" }),
 	}
@@ -58,7 +63,7 @@ func seedUser(t *testing.T, store *stubStore, subject, name string) (int64, stri
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
-	token, err := auth.SignSession([]byte("test-secret"), id, time.Now().UTC())
+	token, err := auth.SignSession(testSessionSecret, id, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
@@ -170,6 +175,10 @@ func TestSignInUnavailableWithoutCredentials(t *testing.T) {
 	if me.Code != http.StatusUnauthorized {
 		t.Fatalf("me status = %d", me.Code)
 	}
+	cb := doReq(router, http.MethodGet, "/api/v1/auth/google/callback?code=ok&state=x", "", "")
+	if cb.Code != http.StatusServiceUnavailable {
+		t.Fatalf("callback status = %d body %s", cb.Code, cb.Body.String())
+	}
 	art := doReq(router, http.MethodGet, "/api/v1/articles/x", "", "")
 	if art.Code != http.StatusOK {
 		t.Fatalf("anonymous article read status = %d", art.Code)
@@ -180,7 +189,7 @@ func TestExpiredSessionReadsAsAnonymous(t *testing.T) {
 	store := &stubStore{}
 	router := communityRouter(t, store)
 	id, _ := store.UpsertUserByGoogleSubject(context.Background(), db.UpsertUserByGoogleSubjectParams{GoogleSubject: "g9", Email: "e@x.com", DisplayName: "Old"})
-	expired, err := auth.SignSession([]byte("test-secret"), id, time.Now().Add(-8*24*time.Hour))
+	expired, err := auth.SignSession(testSessionSecret, id, time.Now().Add(-8*24*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,5 +390,148 @@ func TestBotDefenseAndRateLimit(t *testing.T) {
 	rec = doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"over"}`, token)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("over limit = %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTurnstileUnconfiguredSkipsVerification(t *testing.T) {
+	store := &stubStore{article: sampleArticleRow("hello")}
+	_, token := seedUser(t, store, "g1", "Ada")
+	// No verifier is configured (local-development posture): writes proceed
+	// with no token at all instead of failing closed.
+	router := communityRouter(t, store)
+	rec := doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"no widget here"}`, token)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("comment without verifier = %d body %s", rec.Code, rec.Body.String())
+	}
+	rec = doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reaction without verifier = %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestReactionRateLimit(t *testing.T) {
+	store := &stubStore{article: sampleArticleRow("hello")}
+	_, token := seedUser(t, store, "g1", "Ada")
+	// A small configured limit exercises the same bucket path as the
+	// 60/minute reaction default wired in main.
+	router := communityRouter(t, store, WithRateLimiters(nil, ratelimit.New(2, nil)))
+	for i := 0; i < 2; i++ {
+		rec := doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("reaction %d within limit = %d body %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	rec := doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("over reaction limit = %d body %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Retry-After"); got != "60" {
+		t.Fatalf("Retry-After = %q, want 60", got)
+	}
+	// The rejected write changed nothing: still exactly one upvote.
+	thread := decode[api.CommentThreadResponse](t, doReq(router, http.MethodGet, "/api/v1/articles/hello/comments", "", token))
+	if thread.ReactionCount != 1 || !thread.ViewerUpvoted {
+		t.Fatalf("after rejected write = %+v", thread)
+	}
+	// A different IP has its own bucket and is unaffected.
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/articles/hello/reaction", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token})
+	recOther := httptest.NewRecorder()
+	router.ServeHTTP(recOther, req)
+	if recOther.Code != http.StatusOK {
+		t.Fatalf("other-IP reaction = %d body %s", recOther.Code, recOther.Body.String())
+	}
+}
+
+func TestReactionWithdrawSkipsTurnstile(t *testing.T) {
+	store := &stubStore{article: sampleArticleRow("hello")}
+	_, token := seedUser(t, store, "g1", "Ada")
+	router := communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{}))
+
+	// Setting an upvote without a token is rejected and stores nothing.
+	rec := doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("set without token = %d body %s", rec.Code, rec.Body.String())
+	}
+	thread := decode[api.CommentThreadResponse](t, doReq(router, http.MethodGet, "/api/v1/articles/hello/comments", "", token))
+	if thread.ReactionCount != 0 {
+		t.Fatalf("rejected set stored a reaction: %+v", thread)
+	}
+
+	// Setting with a good token works.
+	rec = doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{"turnstileToken":"good"}`, token)
+	state := decode[api.ReactionState](t, rec)
+	if rec.Code != http.StatusOK || state.Count != 1 || !state.Upvoted {
+		t.Fatalf("set with token = %d %+v body %s", rec.Code, state, rec.Body.String())
+	}
+
+	// Withdrawing needs no token: deletes are not Turnstile-gated.
+	rec = doReq(router, http.MethodDelete, "/api/v1/articles/hello/reaction", `{}`, token)
+	state = decode[api.ReactionState](t, rec)
+	if rec.Code != http.StatusOK || state.Count != 0 || state.Upvoted {
+		t.Fatalf("withdraw without token = %d %+v body %s", rec.Code, state, rec.Body.String())
+	}
+}
+
+func TestLoginReturnPathCookieBoundAndSanitized(t *testing.T) {
+	store := &stubStore{}
+	router := communityRouter(t, store)
+
+	// A foreign origin passed to login must not be stored as the return
+	// path; the sanitised default is stored instead.
+	rec := doReq(router, http.MethodGet, "/api/v1/auth/google/login?returnTo=https%3A%2F%2Fevil.example.com", "", "")
+	if rec.Code != http.StatusFound {
+		t.Fatalf("login status = %d body %s", rec.Code, rec.Body.String())
+	}
+	var cookies []*http.Cookie
+	for _, h := range rec.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(h, stateCookieName+"=") || strings.HasPrefix(h, returnCookieName+"=") {
+			r := httptest.NewRecorder()
+			r.Header().Set("Set-Cookie", h)
+			cookies = append(cookies, r.Result().Cookies()...)
+		}
+	}
+	if len(cookies) != 2 {
+		t.Fatalf("expected state+return cookies, got %v", rec.Header().Values("Set-Cookie"))
+	}
+	for _, c := range cookies {
+		if c.Name == returnCookieName {
+			v, err := url.QueryUnescape(c.Value)
+			if err != nil || v != defaultReturnTo {
+				t.Fatalf("stored return path = %q (unescaped %q), want %q", c.Value, v, defaultReturnTo)
+			}
+		}
+	}
+
+	// The callback honours only the cookie-bound path and ignores any
+	// returnTo query parameter riding along.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google/callback?code=ok&state=test-state&returnTo=https%3A%2F%2Fevil.example.com", nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != defaultReturnTo {
+		t.Fatalf("callback = %d loc %q body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+
+	// Protocol-relative values are rejected at login too.
+	rec = doReq(router, http.MethodGet, "/api/v1/auth/google/login?returnTo=//evil.example.com", "", "")
+	if rec.Code != http.StatusFound {
+		t.Fatalf("login (protocol-relative) status = %d", rec.Code)
+	}
+	for _, h := range rec.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(h, returnCookieName+"=") {
+			r := httptest.NewRecorder()
+			r.Header().Set("Set-Cookie", h)
+			for _, c := range r.Result().Cookies() {
+				v, err := url.QueryUnescape(c.Value)
+				if err != nil || v != defaultReturnTo {
+					t.Fatalf("protocol-relative return path stored as %q", c.Value)
+				}
+			}
+		}
 	}
 }

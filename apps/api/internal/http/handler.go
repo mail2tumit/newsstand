@@ -143,7 +143,9 @@ func NewHandler(store Store, opts ...Option) *Handler {
 }
 
 func (h *Handler) googleConfigured() bool {
-	return len(h.sessionSecret) > 0 && h.googleClientID != "" && h.google != nil
+	// A too-short signing secret counts as unconfigured: sign/verify refuse
+	// it, so sign-in must report unavailable (503) rather than fail later.
+	return len(h.sessionSecret) >= auth.MinSessionSecretBytes && h.googleClientID != "" && h.google != nil
 }
 
 // NewRouter builds the Gin engine and registers OpenAPI routes.

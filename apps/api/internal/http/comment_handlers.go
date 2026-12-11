@@ -22,12 +22,7 @@ func (h *Handler) threadFor(c *gin.Context, target commentTarget, limit, offset 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
 
-	rows, err := h.db.ListTopLevelComments(ctx, db.ListTopLevelCommentsParams{
-		ArticleID:  target.articleID,
-		MatchID:    target.matchID,
-		PageLimit:  int32(page.limit + 1),
-		PageOffset: int32(page.offset),
-	})
+	rows, err := h.db.ListTopLevelComments(ctx, target.listParams(int32(page.limit+1), int32(page.offset)))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not read comments")
 		return
@@ -75,14 +70,14 @@ func (h *Handler) threadFor(c *gin.Context, target commentTarget, limit, offset 
 		comments = append(comments, v.toAPI(viewerID, viewerKnown, replies))
 	}
 
-	count, err := h.db.CountReactions(ctx, db.CountReactionsParams{ArticleID: target.articleID, MatchID: target.matchID})
+	count, err := h.db.CountReactions(ctx, target.countParams())
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not read reactions")
 		return
 	}
 	upvoted := false
 	if viewerKnown {
-		upvoted, err = h.db.ViewerUpvoted(ctx, db.ViewerUpvotedParams{UserID: viewerID, ArticleID: target.articleID, MatchID: target.matchID})
+		upvoted, err = h.db.ViewerUpvoted(ctx, target.viewerParams(viewerID))
 		if err != nil {
 			writeError(c, http.StatusInternalServerError, "internal_error", "could not read reactions")
 			return
@@ -133,22 +128,14 @@ func (h *Handler) createComment(c *gin.Context, target commentTarget) {
 			writeError(c, http.StatusInternalServerError, "internal_error", "could not read comments")
 			return
 		}
-		sameTarget := (target.articleID.Valid && prow.ArticleID.Valid && prow.ArticleID.Int64 == target.articleID.Int64) ||
-			(target.matchID.Valid && prow.MatchID.Valid && prow.MatchID.Int64 == target.matchID.Int64)
-		if prow.ParentID.Valid || !sameTarget {
+		if prow.ParentID.Valid || !target.matchesComment(prow) {
 			writeError(c, http.StatusBadRequest, "invalid_parent", "replies must attach to a top-level comment on the same target")
 			return
 		}
 		parent = pgtype.Int8{Int64: *req.ParentId, Valid: true}
 	}
 
-	id, err := h.db.CreateComment(ctx, db.CreateCommentParams{
-		AuthorID:  userID,
-		ArticleID: target.articleID,
-		MatchID:   target.matchID,
-		ParentID:  parent,
-		Body:      body,
-	})
+	id, err := h.db.CreateComment(ctx, target.createParams(userID, parent, body))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not post your comment")
 		return
@@ -175,7 +162,7 @@ func (h *Handler) ListArticleComments(c *gin.Context, slug string, params api.Li
 	if !ok {
 		return
 	}
-	h.threadFor(c, commentTarget{articleID: pgtype.Int8{Int64: articleID, Valid: true}}, params.Limit, params.Offset)
+	h.threadFor(c, articleTarget(articleID), params.Limit, params.Offset)
 }
 
 // CreateArticleComment posts on an Article (POST /api/v1/articles/{slug}/comments).
@@ -189,7 +176,7 @@ func (h *Handler) CreateArticleComment(c *gin.Context, slug string) {
 	if !ok {
 		return
 	}
-	h.createComment(c, commentTarget{articleID: pgtype.Int8{Int64: articleID, Valid: true}})
+	h.createComment(c, articleTarget(articleID))
 }
 
 // ListMatchComments reads a match's thread (GET /api/v1/matches/{id}/comments).
@@ -198,7 +185,7 @@ func (h *Handler) ListMatchComments(c *gin.Context, id int64, params api.ListMat
 	if !ok {
 		return
 	}
-	h.threadFor(c, commentTarget{matchID: pgtype.Int8{Int64: matchID, Valid: true}}, params.Limit, params.Offset)
+	h.threadFor(c, matchTarget(matchID), params.Limit, params.Offset)
 }
 
 // CreateMatchComment posts on a match (POST /api/v1/matches/{id}/comments).
@@ -210,5 +197,5 @@ func (h *Handler) CreateMatchComment(c *gin.Context, id int64) {
 	if !ok {
 		return
 	}
-	h.createComment(c, commentTarget{matchID: pgtype.Int8{Int64: matchID, Valid: true}})
+	h.createComment(c, matchTarget(matchID))
 }

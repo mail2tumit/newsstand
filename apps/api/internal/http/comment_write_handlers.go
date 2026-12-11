@@ -92,12 +92,12 @@ func (h *Handler) bindReactionToken(c *gin.Context) (*string, bool) {
 func (h *Handler) reactionState(c *gin.Context, target commentTarget, userID int64) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
-	count, err := h.db.CountReactions(ctx, db.CountReactionsParams{ArticleID: target.articleID, MatchID: target.matchID})
+	count, err := h.db.CountReactions(ctx, target.countParams())
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not read reactions")
 		return
 	}
-	upvoted, err := h.db.ViewerUpvoted(ctx, db.ViewerUpvotedParams{UserID: userID, ArticleID: target.articleID, MatchID: target.matchID})
+	upvoted, err := h.db.ViewerUpvoted(ctx, target.viewerParams(userID))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not read reactions")
 		return
@@ -110,27 +110,19 @@ func (h *Handler) setReaction(c *gin.Context, target commentTarget, set bool) {
 	if !ok {
 		return
 	}
-	token, _ := h.bindReactionToken(c)
-	if !h.gateWrite(c, h.reactionLimiter, token) {
+	// Only setting an upvote is Turnstile-gated; withdrawing is a delete,
+	// which ticket 04 leaves ungated. Both directions stay rate-limited.
+	if set {
+		token, _ := h.bindReactionToken(c)
+		if !h.gateWrite(c, h.reactionLimiter, token) {
+			return
+		}
+	} else if !h.gateRateLimit(c, h.reactionLimiter) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
-	var err error
-	if target.articleID.Valid {
-		if set {
-			err = h.db.UpsertArticleReaction(ctx, db.UpsertArticleReactionParams{UserID: userID, ArticleID: target.articleID})
-		} else {
-			err = h.db.DeleteArticleReaction(ctx, db.DeleteArticleReactionParams{UserID: userID, ArticleID: target.articleID})
-		}
-	} else {
-		if set {
-			err = h.db.UpsertMatchReaction(ctx, db.UpsertMatchReactionParams{UserID: userID, MatchID: target.matchID})
-		} else {
-			err = h.db.DeleteMatchReaction(ctx, db.DeleteMatchReactionParams{UserID: userID, MatchID: target.matchID})
-		}
-	}
-	if err != nil {
+	if err := target.applyReaction(ctx, h.db, userID, set); err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not save your reaction")
 		return
 	}
@@ -146,7 +138,7 @@ func (h *Handler) UpsertArticleReaction(c *gin.Context, slug string) {
 	if !ok {
 		return
 	}
-	h.setReaction(c, commentTarget{articleID: pgInt8(id)}, true)
+	h.setReaction(c, articleTarget(id), true)
 }
 
 // WithdrawArticleReaction removes it (DELETE /api/v1/articles/{slug}/reaction).
@@ -158,7 +150,7 @@ func (h *Handler) WithdrawArticleReaction(c *gin.Context, slug string) {
 	if !ok {
 		return
 	}
-	h.setReaction(c, commentTarget{articleID: pgInt8(id)}, false)
+	h.setReaction(c, articleTarget(id), false)
 }
 
 // UpsertMatchReaction sets the viewer's upvote (PUT /api/v1/matches/{id}/reaction).
@@ -170,7 +162,7 @@ func (h *Handler) UpsertMatchReaction(c *gin.Context, id int64) {
 	if !ok {
 		return
 	}
-	h.setReaction(c, commentTarget{matchID: pgInt8(mid)}, true)
+	h.setReaction(c, matchTarget(mid), true)
 }
 
 // WithdrawMatchReaction removes it (DELETE /api/v1/matches/{id}/reaction).
@@ -182,5 +174,5 @@ func (h *Handler) WithdrawMatchReaction(c *gin.Context, id int64) {
 	if !ok {
 		return
 	}
-	h.setReaction(c, commentTarget{matchID: pgInt8(mid)}, false)
+	h.setReaction(c, matchTarget(mid), false)
 }
