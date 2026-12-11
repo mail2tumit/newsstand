@@ -72,6 +72,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/competitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the stored competitions, which is the Match Center filter's vocabulary */
+        get: operations["listCompetitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List fixtures ordered by kick-off, within an optional date window */
+        get: operations["listMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one match with its competition and both teams */
+        get: operations["getMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -117,6 +168,62 @@ export interface components {
         };
         ArticleListResponse: {
             articles: components["schemas"]["Article"][];
+            hasMore: boolean;
+            nextOffset?: number | null;
+        };
+        /**
+         * @description The stored match state. Provider statuses are mapped onto these five.
+         * @enum {string}
+         */
+        MatchStatus: "scheduled" | "live" | "finished" | "postponed" | "cancelled";
+        /** @description A competition the Match Center filter lists, identified by the provider's code. */
+        Competition: {
+            /**
+             * Format: int64
+             * @description Internal ID, which the API returns and clients may store.
+             */
+            id: number;
+            /**
+             * @description The provider's short code, used as the filter value.
+             * @example PL
+             */
+            code: string;
+            /** @example Premier League */
+            name: string;
+            /** Format: uri */
+            emblemUrl?: string | null;
+        };
+        /** @description One side of a fixture. */
+        Team: {
+            /** Format: int64 */
+            id: number;
+            /** @example Liverpool FC */
+            name: string;
+            /** @example Liverpool */
+            shortName?: string | null;
+            /** Format: uri */
+            crestUrl?: string | null;
+            /**
+             * @description Colours in the provider's words, ready to display.
+             * @example Red / White
+             */
+            clubColours?: string | null;
+        };
+        /** @description A fixture between two teams, with its score once one exists. */
+        Match: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            kickoffAt: string;
+            status: components["schemas"]["MatchStatus"];
+            competition: components["schemas"]["Competition"];
+            homeTeam: components["schemas"]["Team"];
+            awayTeam: components["schemas"]["Team"];
+            homeScore?: number | null;
+            awayScore?: number | null;
+        };
+        MatchListResponse: {
+            matches: components["schemas"]["Match"][];
             hasMore: boolean;
             nextOffset?: number | null;
         };
@@ -242,6 +349,99 @@ export interface operations {
                 };
             };
             /** @description No article with that slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listCompetitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every stored competition, ordered by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Competition"][];
+                };
+            };
+        };
+    };
+    listMatches: {
+        parameters: {
+            query?: {
+                /** @description Restrict to one competition by the provider's code, such as PL. */
+                competition?: string;
+                /** @description Earliest kick-off date (inclusive), as a UTC date. */
+                from?: string;
+                /** @description Latest kick-off date (inclusive), as a UTC date. */
+                to?: string;
+                /** @description Restrict to one match status. */
+                status?: components["schemas"]["MatchStatus"];
+                /** @description Page size. */
+                limit?: number;
+                /** @description Number of matches to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matches ordered by kick-off then ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchListResponse"];
+                };
+            };
+            /** @description Invalid paging or filter parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match and its context */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Match"];
+                };
+            };
+            /** @description No match with that ID */
             404: {
                 headers: {
                     [name: string]: unknown;

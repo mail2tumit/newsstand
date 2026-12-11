@@ -8,16 +8,16 @@ The OpenAPI contract gains `GET /api/v1/competitions`, `GET /api/v1/matches` wit
 
 **Blocked by:** none.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A migration creates `competitions`, `teams`, and `matches` with provider-ID uniqueness, the competition and team foreign keys, a UTC kick-off column, a constrained status, and nullable scores, plus indexes for the list query's filter and ordering.
-- [ ] Seeded competitions, teams, and a few fixtures let a fresh clone see a populated Match Center after migrating, with no sync run and no API token. Seeds use the provider's real IDs for those rows and kick-offs relative to `NOW()`, so the first sync updates them in place and "upcoming" stays upcoming.
-- [ ] sqlc queries exist for listing competitions, listing matches ordered by kick-off with a stable tiebreak honouring competition, date-window and status filters, and reading one match with its competition and both teams.
-- [ ] Applying the migration to a clean database and regenerating queries both reproduce without manual edits, and the generated code is committed.
-- [ ] `GET /api/v1/competitions` returns the stored competitions.
-- [ ] `GET /api/v1/matches` honours every filter, including a `from`/`to` window and a competition code, orders by kick-off then ID, defaults `limit` to 20, caps it at 100, rejects offsets above the shared maximum, and tells the caller whether further pages exist.
-- [ ] `GET /api/v1/matches/{id}` returns the match with its competition and team context, and 404s for an unknown ID.
-- [ ] The Go and TypeScript types are regenerated from the contract and committed, with no hand-written duplicate of a match type.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass.
+- [x] A migration creates `competitions`, `teams`, and `matches` with provider-ID uniqueness, the competition and team foreign keys, a UTC kick-off column, a constrained status, and nullable scores, plus indexes for the list query's filter and ordering.
+- [x] Seeded competitions, teams, and a few fixtures let a fresh clone see a populated Match Center after migrating, with no sync run and no API token. Seeds use the provider's real IDs for those rows and kick-offs relative to `NOW()`, so the first sync updates them in place and "upcoming" stays upcoming.
+- [x] sqlc queries exist for listing competitions, listing matches ordered by kick-off with a stable tiebreak honouring competition, date-window and status filters, and reading one match with its competition and both teams.
+- [x] Applying the migration to a clean database and regenerating queries both reproduce without manual edits, and the generated code is committed.
+- [x] `GET /api/v1/competitions` returns the stored competitions.
+- [x] `GET /api/v1/matches` honours every filter, including a `from`/`to` window and a competition code, orders by kick-off then ID, defaults `limit` to 20, caps it at 100, rejects offsets above the shared maximum, and tells the caller whether further pages exist.
+- [x] `GET /api/v1/matches/{id}` returns the match with its competition and team context, and 404s for an unknown ID.
+- [x] The Go and TypeScript types are regenerated from the contract and committed, with no hand-written duplicate of a match type.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass.
 
 ## Comments

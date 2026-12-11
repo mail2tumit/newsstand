@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for HealthResponseDatabase.
@@ -48,6 +49,33 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for MatchStatus.
+const (
+	Cancelled MatchStatus = "cancelled"
+	Finished  MatchStatus = "finished"
+	Live      MatchStatus = "live"
+	Postponed MatchStatus = "postponed"
+	Scheduled MatchStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the MatchStatus enum.
+func (e MatchStatus) Valid() bool {
+	switch e {
+	case Cancelled:
+		return true
+	case Finished:
+		return true
+	case Live:
+		return true
+	case Postponed:
+		return true
+	case Scheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Article One news item from one outlet. A record about a story and a pointer to it, never the outlet's full text.
 type Article struct {
 	ImageUrl *string `json:"imageUrl"`
@@ -77,6 +105,21 @@ type ArticleListResponse struct {
 	NextOffset *int      `json:"nextOffset"`
 }
 
+// Competition A competition the Match Center filter lists, identified by the provider's code.
+type Competition struct {
+	// Code The provider's short code, used as the filter value.
+	//
+	// Example: PL
+	Code      string  `json:"code"`
+	EmblemUrl *string `json:"emblemUrl"`
+
+	// Id Internal ID, which the API returns and clients may store.
+	Id int64 `json:"id"`
+
+	// Name Example: Premier League
+	Name string `json:"name"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	// Code Example: not_found
@@ -100,6 +143,36 @@ type HealthResponseDatabase string
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
 
+// Match A fixture between two teams, with its score once one exists.
+type Match struct {
+	AwayScore *int `json:"awayScore"`
+
+	// AwayTeam One side of a fixture.
+	AwayTeam Team `json:"awayTeam"`
+
+	// Competition A competition the Match Center filter lists, identified by the provider's code.
+	Competition Competition `json:"competition"`
+	HomeScore   *int        `json:"homeScore"`
+
+	// HomeTeam One side of a fixture.
+	HomeTeam  Team      `json:"homeTeam"`
+	Id        int64     `json:"id"`
+	KickoffAt time.Time `json:"kickoffAt"`
+
+	// Status The stored match state. Provider statuses are mapped onto these five.
+	Status MatchStatus `json:"status"`
+}
+
+// MatchListResponse defines model for MatchListResponse.
+type MatchListResponse struct {
+	HasMore    bool    `json:"hasMore"`
+	Matches    []Match `json:"matches"`
+	NextOffset *int    `json:"nextOffset"`
+}
+
+// MatchStatus The stored match state. Provider statuses are mapped onto these five.
+type MatchStatus string
+
 // Source The outlet an article came from.
 type Source struct {
 	Id int64 `json:"id"`
@@ -109,6 +182,22 @@ type Source struct {
 
 	// Slug Example: bbc-sport
 	Slug string `json:"slug"`
+}
+
+// Team One side of a fixture.
+type Team struct {
+	// ClubColours Colours in the provider's words, ready to display.
+	//
+	// Example: Red / White
+	ClubColours *string `json:"clubColours"`
+	CrestUrl    *string `json:"crestUrl"`
+	Id          int64   `json:"id"`
+
+	// Name Example: Liverpool FC
+	Name string `json:"name"`
+
+	// ShortName Example: Liverpool
+	ShortName *string `json:"shortName"`
 }
 
 // ListArticlesParams defines parameters for ListArticles.
@@ -126,6 +215,27 @@ type ListArticlesParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListMatchesParams defines parameters for ListMatches.
+type ListMatchesParams struct {
+	// Competition Restrict to one competition by the provider's code, such as PL.
+	Competition *string `form:"competition,omitempty" json:"competition,omitempty"`
+
+	// From Earliest kick-off date (inclusive), as a UTC date.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Latest kick-off date (inclusive), as a UTC date.
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Status Restrict to one match status.
+	Status *MatchStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Limit Page size.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of matches to skip.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListArticles List articles for the news feed, newest first
@@ -134,9 +244,18 @@ type ServerInterface interface {
 	// GetArticle Read a single article by slug
 	// (GET /api/v1/articles/{slug})
 	GetArticle(c *gin.Context, slug string)
+	// ListCompetitions List the stored competitions, which is the Match Center filter's vocabulary
+	// (GET /api/v1/competitions)
+	ListCompetitions(c *gin.Context)
 	// GetHealthz Service and database health check
 	// (GET /api/v1/healthz)
 	GetHealthz(c *gin.Context)
+	// ListMatches List fixtures ordered by kick-off, within an optional date window
+	// (GET /api/v1/matches)
+	ListMatches(c *gin.Context, params ListMatchesParams)
+	// GetMatch Read one match with its competition and both teams
+	// (GET /api/v1/matches/{id})
+	GetMatch(c *gin.Context, id int64)
 	// ListSources List the configured outlets, which is the outlet filter's vocabulary
 	// (GET /api/v1/sources)
 	ListSources(c *gin.Context)
@@ -227,6 +346,19 @@ func (siw *ServerInterfaceWrapper) GetArticle(c *gin.Context) {
 	siw.Handler.GetArticle(c, slug)
 }
 
+// ListCompetitions operation middleware
+func (siw *ServerInterfaceWrapper) ListCompetitions(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListCompetitions(c)
+}
+
 // GetHealthz operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthz(c *gin.Context) {
 
@@ -238,6 +370,98 @@ func (siw *ServerInterfaceWrapper) GetHealthz(c *gin.Context) {
 	}
 
 	siw.Handler.GetHealthz(c)
+}
+
+// ListMatches operation middleware
+func (siw *ServerInterfaceWrapper) ListMatches(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMatchesParams
+
+	// ------------- Optional query parameter "competition" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "competition", c.Request.URL.Query(), &params.Competition, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter competition: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", c.Request.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter status: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMatches(c, params)
+}
+
+// GetMatch operation middleware
+func (siw *ServerInterfaceWrapper) GetMatch(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMatch(c, id)
 }
 
 // ListSources operation middleware
@@ -284,4 +508,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/articles", wrapper.ListArticles)
 	router.GET(options.BaseURL+"/api/v1/sources", wrapper.ListSources)
 	router.GET(options.BaseURL+"/api/v1/articles/:slug", wrapper.GetArticle)
+	router.GET(options.BaseURL+"/api/v1/competitions", wrapper.ListCompetitions)
+	router.GET(options.BaseURL+"/api/v1/matches", wrapper.ListMatches)
+	router.GET(options.BaseURL+"/api/v1/matches/:id", wrapper.GetMatch)
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -34,10 +35,18 @@ type ArticleStore interface {
 	ListSources(ctx context.Context) ([]db.ListSourcesRow, error)
 }
 
+// MatchStore reads fixtures for the Match Center.
+type MatchStore interface {
+	ListCompetitions(ctx context.Context) ([]db.ListCompetitionsRow, error)
+	ListMatches(ctx context.Context, arg db.ListMatchesParams) ([]db.ListMatchesRow, error)
+	GetMatchByID(ctx context.Context, id int64) (db.GetMatchByIDRow, error)
+}
+
 // Store is everything the HTTP layer needs from the database.
 type Store interface {
 	DBPinger
 	ArticleStore
+	MatchStore
 }
 
 // Handler implements the OpenAPI-generated ServerInterface.
@@ -97,7 +106,7 @@ func (h *Handler) GetHealthz(c *gin.Context) {
 
 // ListArticles returns a page of articles newest first (GET /api/v1/articles).
 func (h *Handler) ListArticles(c *gin.Context, params api.ListArticlesParams) {
-	page, err := parsePaging(params)
+	page, err := parsePaging(params.Limit, params.Offset)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, api.ErrorResponse{
 			Code:    "invalid_paging",
@@ -222,33 +231,217 @@ func (h *Handler) GetArticle(c *gin.Context, slug string) {
 	})
 }
 
+// ListCompetitions returns the stored competitions (GET /api/v1/competitions).
+func (h *Handler) ListCompetitions(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	rows, err := h.db.ListCompetitions(ctx)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, api.ErrorResponse{
+			Code:    "internal_error",
+			Message: "could not read competitions",
+		})
+		return
+	}
+
+	competitions := make([]api.Competition, 0, len(rows))
+	for _, row := range rows {
+		competitions = append(competitions, apiCompetition(row.ID, row.Code, row.Name, row.EmblemUrl))
+	}
+
+	c.JSON(http.StatusOK, competitions)
+}
+
+// ListMatches returns fixtures ordered by kick-off then ID (GET /api/v1/matches).
+func (h *Handler) ListMatches(c *gin.Context, params api.ListMatchesParams) {
+	page, err := parsePaging(params.Limit, params.Offset)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, api.ErrorResponse{
+			Code:    "invalid_paging",
+			Message: err.Error(),
+		})
+		return
+	}
+
+	arg := db.ListMatchesParams{
+		PageLimit:  int32(page.limit + 1),
+		PageOffset: int32(page.offset),
+	}
+
+	if params.Competition != nil {
+		code := strings.ToUpper(strings.TrimSpace(*params.Competition))
+		if code == "" {
+			c.JSON(http.StatusBadRequest, api.ErrorResponse{
+				Code:    "invalid_filter",
+				Message: "competition must not be empty",
+			})
+			return
+		}
+		arg.Competition = pgtype.Text{String: code, Valid: true}
+	}
+
+	if params.Status != nil {
+		if !params.Status.Valid() {
+			c.JSON(http.StatusBadRequest, api.ErrorResponse{
+				Code:    "invalid_filter",
+				Message: "unknown match status",
+			})
+			return
+		}
+		arg.Status = pgtype.Text{String: string(*params.Status), Valid: true}
+	}
+
+	if params.From != nil {
+		arg.FromKickoff = pgtype.Timestamptz{Time: params.From.Time.UTC(), Valid: true}
+	}
+	if params.To != nil {
+		// `to` is an inclusive date, so the query compares against the next
+		// midnight and excludes it.
+		arg.ToKickoff = pgtype.Timestamptz{Time: params.To.Time.AddDate(0, 0, 1).UTC(), Valid: true}
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	rows, err := h.db.ListMatches(ctx, arg)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, api.ErrorResponse{
+			Code:    "internal_error",
+			Message: "could not read matches",
+		})
+		return
+	}
+
+	hasMore := len(rows) > page.limit
+	if hasMore {
+		rows = rows[:page.limit]
+	}
+
+	matches := make([]api.Match, 0, len(rows))
+	for _, row := range rows {
+		matches = append(matches, apiMatchFromListRow(row))
+	}
+
+	response := api.MatchListResponse{
+		Matches: matches,
+		HasMore: hasMore,
+	}
+	if hasMore {
+		next := page.offset + page.limit
+		response.NextOffset = &next
+	}
+
+	c.JSON(http.StatusOK, response)
+}
+
+// GetMatch returns one fixture with its competition and both teams
+// (GET /api/v1/matches/{id}).
+func (h *Handler) GetMatch(c *gin.Context, id int64) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	row, err := h.db.GetMatchByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.JSON(http.StatusNotFound, api.ErrorResponse{
+			Code:    "not_found",
+			Message: "no match with that ID",
+		})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, api.ErrorResponse{
+			Code:    "internal_error",
+			Message: "could not read match",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, apiMatch(
+		row.ID,
+		row.KickoffAt,
+		row.Status,
+		row.HomeScore,
+		row.AwayScore,
+		apiCompetition(row.CompetitionID, row.CompetitionCode, row.CompetitionName, row.CompetitionEmblemUrl),
+		apiTeam(row.HomeTeamID, row.HomeTeamName, row.HomeTeamShortName, row.HomeTeamCrestUrl, row.HomeTeamColours),
+		apiTeam(row.AwayTeamID, row.AwayTeamName, row.AwayTeamShortName, row.AwayTeamCrestUrl, row.AwayTeamColours),
+	))
+}
+
+func apiMatchFromListRow(row db.ListMatchesRow) api.Match {
+	return apiMatch(
+		row.ID,
+		row.KickoffAt,
+		row.Status,
+		row.HomeScore,
+		row.AwayScore,
+		apiCompetition(row.CompetitionID, row.CompetitionCode, row.CompetitionName, row.CompetitionEmblemUrl),
+		apiTeam(row.HomeTeamID, row.HomeTeamName, row.HomeTeamShortName, row.HomeTeamCrestUrl, row.HomeTeamColours),
+		apiTeam(row.AwayTeamID, row.AwayTeamName, row.AwayTeamShortName, row.AwayTeamCrestUrl, row.AwayTeamColours),
+	)
+}
+
+func apiCompetition(id int64, code, name string, emblemURL pgtype.Text) api.Competition {
+	return api.Competition{
+		Id:        id,
+		Code:      code,
+		Name:      name,
+		EmblemUrl: optionalString(emblemURL),
+	}
+}
+
+func apiTeam(id int64, name string, shortName, crestURL, colours pgtype.Text) api.Team {
+	return api.Team{
+		Id:          id,
+		Name:        name,
+		ShortName:   optionalString(shortName),
+		CrestUrl:    optionalString(crestURL),
+		ClubColours: optionalString(colours),
+	}
+}
+
+func apiMatch(id int64, kickoff pgtype.Timestamptz, status string, homeScore, awayScore pgtype.Int4, competition api.Competition, home, away api.Team) api.Match {
+	return api.Match{
+		Id:          id,
+		KickoffAt:   kickoff.Time.UTC(),
+		Status:      api.MatchStatus(status),
+		Competition: competition,
+		HomeTeam:    home,
+		AwayTeam:    away,
+		HomeScore:   optionalInt(homeScore),
+		AwayScore:   optionalInt(awayScore),
+	}
+}
+
 type paging struct {
 	limit  int
 	offset int
 }
 
-func parsePaging(params api.ListArticlesParams) (paging, error) {
+// parsePaging applies the shared page-size bounds to any list endpoint.
+func parsePaging(limit, offset *int) (paging, error) {
 	p := paging{limit: defaultPageSize}
 
-	if params.Limit != nil {
+	if limit != nil {
 		switch {
-		case *params.Limit < 1:
+		case *limit < 1:
 			return p, errors.New("limit must be at least 1")
-		case *params.Limit > maxPageSize:
+		case *limit > maxPageSize:
 			p.limit = maxPageSize
 		default:
-			p.limit = *params.Limit
+			p.limit = *limit
 		}
 	}
 
-	if params.Offset != nil {
-		if *params.Offset < 0 {
+	if offset != nil {
+		if *offset < 0 {
 			return p, errors.New("offset must not be negative")
 		}
-		if *params.Offset > maxOffset {
+		if *offset > maxOffset {
 			return p, errors.New("offset is too large")
 		}
-		p.offset = *params.Offset
+		p.offset = *offset
 	}
 
 	return p, nil
@@ -267,4 +460,12 @@ func optionalString(value pgtype.Text) *string {
 	}
 	text := value.String
 	return &text
+}
+
+func optionalInt(value pgtype.Int4) *int {
+	if !value.Valid {
+		return nil
+	}
+	number := int(value.Int32)
+	return &number
 }
