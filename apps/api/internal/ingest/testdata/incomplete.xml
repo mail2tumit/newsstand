@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Mixed Quality Feed</title>
+    <item>
+      <title>Has no link</title>
+      <guid>urn:missing-link</guid>
+      <description>Rejected: an article needs somewhere to point.</description>
+    </item>
+    <item>
+      <title>Has no guid</title>
+      <link>https://example.com/no-guid</link>
+      <description>Rejected: identity is (source, guid), so there is no identity without one.</description>
+    </item>
+    <item>
+      <title>   </title>
+      <link>https://example.com/no-title</link>
+      <guid>urn:no-title</guid>
+      <description>Rejected: a story without a headline cannot be shown.</description>
+    </item>
+  </channel>
+</rss>

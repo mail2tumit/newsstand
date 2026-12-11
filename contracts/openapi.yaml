@@ -26,6 +26,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
+  /api/v1/articles:
+    get:
+      operationId: listArticles
+      summary: List articles for the news feed, newest first
+      tags:
+        - Articles
+      parameters:
+        - name: league
+          in: query
+          description: Restrict to one or more leagues. Repeat the parameter to broaden the result.
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: source
+          in: query
+          description: Restrict to one or more outlet slugs. Repeat the parameter to broaden the result.
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: limit
+          in: query
+          description: Page size.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of articles to skip.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: A page of articles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleListResponse"
+        "400":
+          description: Invalid paging parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/sources:
+    get:
+      operationId: listSources
+      summary: List the configured outlets, which is the outlet filter's vocabulary
+      tags:
+        - Articles
+      responses:
+        "200":
+          description: Every configured outlet, ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Source"
+  /api/v1/articles/{slug}:
+    get:
+      operationId: getArticle
+      summary: Read a single article by slug
+      tags:
+        - Articles
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The article and its source attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "404":
+          description: No article with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthResponse:
@@ -49,3 +146,86 @@ components:
         timestamp:
           type: string
           format: date-time
+    Source:
+      type: object
+      additionalProperties: false
+      description: The outlet an article came from.
+      required:
+        - id
+        - name
+        - slug
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          example: BBC Sport
+        slug:
+          type: string
+          example: bbc-sport
+    Article:
+      type: object
+      additionalProperties: false
+      description: One news item from one outlet. A record about a story and a pointer to it, never the outlet's full text.
+      required:
+        - slug
+        - title
+        - summary
+        - sourceUrl
+        - publishedAt
+        - league
+        - source
+      properties:
+        slug:
+          type: string
+          example: premier-league-title-race-tightens-bbc-sport
+        title:
+          type: string
+        summary:
+          type: string
+          description: Trimmed plain-text summary, at most about 300 characters.
+        sourceUrl:
+          type: string
+          format: uri
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        publishedAt:
+          type: string
+          format: date-time
+        league:
+          type: string
+          description: Competition label, or the catch-all label when it could not be derived.
+          example: premier-league
+        source:
+          $ref: "#/components/schemas/Source"
+    ArticleListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - articles
+        - hasMore
+      properties:
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Article"
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+          nullable: true
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: not_found
+        message:
+          type: string

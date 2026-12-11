@@ -43,6 +43,11 @@ description = "Run Go Gin API server locally"
 dir = "apps/api"
 run = "go run ./cmd/server"
 
+[tasks.worker]
+description = "Run the RSS ingestion worker locally"
+dir = "apps/api"
+run = "go run ./cmd/worker"
+
 [tasks.web]
 description = "Run Next.js dev server locally"
 run = "pnpm --filter @newsstand/web dev"

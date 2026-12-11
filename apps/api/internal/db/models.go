@@ -13,3 +13,26 @@ type AppMetadatum struct {
 	Value     string             `json:"value"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
+
+type Article struct {
+	ID          int64              `json:"id"`
+	SourceID    int64              `json:"source_id"`
+	Guid        string             `json:"guid"`
+	Slug        string             `json:"slug"`
+	Title       string             `json:"title"`
+	Summary     string             `json:"summary"`
+	SourceUrl   string             `json:"source_url"`
+	ImageUrl    pgtype.Text        `json:"image_url"`
+	PublishedAt pgtype.Timestamptz `json:"published_at"`
+	League      string             `json:"league"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Source struct {
+	ID        int64              `json:"id"`
+	Slug      string             `json:"slug"`
+	Name      string             `json:"name"`
+	FeedUrl   string             `json:"feed_url"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}

@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Newsstand — Football News & Community",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: {
+    default: "Newsstand — Football News & Community",
+    template: "%s — Newsstand",
+  },
   description: "Football news, match center, and fan discussions.",
 };
 

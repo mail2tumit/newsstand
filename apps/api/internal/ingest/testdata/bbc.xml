@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>BBC Sport | Football | UK Edition</title>
+    <link>https://feeds.bbci.co.uk/sport/football/rss.xml</link>
+    <description>Football news from the BBC</description>
+    <item>
+      <title>Premier League title race tightens after weekend of upsets</title>
+      <link>https://www.bbc.co.uk/sport/football/111</link>
+      <guid isPermaLink="false">urn:bbc:football:111</guid>
+      <description>&lt;p&gt;Two defeats for the top two leave the table &lt;b&gt;closer&lt;/b&gt; than it has been all season.&lt;/p&gt;</description>
+      <pubDate>Tue, 09 Dec 2026 18:00:00 GMT</pubDate>
+      <enclosure url="https://example.com/images/title-race.jpg" type="image/jpeg" length="12345"/>
+    </item>
+    <item>
+      <title>Champions League draw sets up a nervous second leg</title>
+      <link>https://www.bbc.co.uk/sport/football/222</link>
+      <guid isPermaLink="false">urn:bbc:football:222</guid>
+      <description>A late equaliser leaves the tie level going into the return fixture.</description>
+      <pubDate>Mon, 08 Dec 2026 21:45:00 GMT</pubDate>
+      <media:content url="https://example.com/images/draw.jpg" medium="image"/>
+    </item>
+    <item>
+      <title>Grassroots round-up: the weekend's results</title>
+      <link>https://www.bbc.co.uk/sport/football/333</link>
+      <guid isPermaLink="false">urn:bbc:football:333</guid>
+      <description>All the results from the lower leagues.</description>
+      <pubDate>Mon, 08 Dec 2026 09:30:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
