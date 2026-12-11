@@ -1,0 +1,56 @@
+{
+  "matches": [
+    {
+      "id": 560690,
+      "utcDate": "2026-12-13T15:00:00Z",
+      "status": "FINISHED",
+      "matchday": 16,
+      "homeTeam": {
+        "id": 64,
+        "name": "Liverpool FC",
+        "shortName": "Liverpool",
+        "crest": "https://crests.football-data.org/64.png",
+        "clubColors": "Red / White"
+      },
+      "awayTeam": {
+        "id": 341,
+        "name": "Leeds United FC",
+        "shortName": "Leeds United",
+        "crest": "https://crests.football-data.org/341.png",
+        "clubColors": "White / Blue"
+      },
+      "score": {
+        "winner": "HOME_TEAM",
+        "duration": "REGULAR",
+        "fullTime": { "home": 2, "away": 1 },
+        "halfTime": { "home": 1, "away": 0 }
+      }
+    },
+    {
+      "id": 560689,
+      "utcDate": "2026-12-14T17:30:00Z",
+      "status": "TIMED",
+      "matchday": 16,
+      "homeTeam": {
+        "id": 65,
+        "name": "Manchester City FC",
+        "shortName": "Man City",
+        "crest": "https://crests.football-data.org/65.png",
+        "clubColors": "Sky Blue / White"
+      },
+      "awayTeam": {
+        "id": 61,
+        "name": "Chelsea FC",
+        "shortName": "Chelsea",
+        "crest": "https://crests.football-data.org/61.png",
+        "clubColors": "Royal Blue / White"
+      },
+      "score": {
+        "winner": null,
+        "duration": "REGULAR",
+        "fullTime": { "home": null, "away": null },
+        "halfTime": { "home": null, "away": null }
+      }
+    }
+  ]
+}
