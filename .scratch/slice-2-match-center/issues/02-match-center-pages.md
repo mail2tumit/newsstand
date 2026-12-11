@@ -8,17 +8,17 @@
 
 **Blocked by:** 01 (Competitions, teams, and matches served from Postgres).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `/matches` renders upcoming and recent fixtures from the API, not from mock data.
-- [ ] Each row shows competition, both teams, kick-off time, and the score once finished, with no dead space when a score or crest is absent.
-- [ ] Kick-off times render a labelled UTC fallback on the server and are reformatted to the reader's timezone by a small client `<time>` component using `Intl`, with no date library.
-- [ ] The competition filter is URL state read on the server, is visible, removable, and survives paging.
-- [ ] `/matches/[id]` renders the match with competition and team context and links back to the Match Center.
-- [ ] Both pages generate metadata (title, description) from the match or competition.
-- [ ] Loading, empty, error with retry, and not-found states exist as first-class states.
-- [ ] Navigation between the news feed and the Match Center is present and reachable by keyboard and screen reader.
-- [ ] Layout is single-column on narrow screens and the list uses list semantics with descriptive link text.
-- [ ] Lint, typecheck, and build pass against the generated types.
+- [x] `/matches` renders upcoming and recent fixtures from the API, not from mock data.
+- [x] Each row shows competition, both teams, kick-off time, and the score once finished, with no dead space when a score or crest is absent.
+- [x] Kick-off times render a labelled UTC fallback on the server and are reformatted to the reader's timezone by a small client `<time>` component using `Intl`, with no date library.
+- [x] The competition filter is URL state read on the server, is visible, removable, and survives paging.
+- [x] `/matches/[id]` renders the match with competition and team context and links back to the Match Center.
+- [x] Both pages generate metadata (title, description) from the match or competition.
+- [x] Loading, empty, error with retry, and not-found states exist as first-class states.
+- [x] Navigation between the news feed and the Match Center is present and reachable by keyboard and screen reader.
+- [x] Layout is single-column on narrow screens and the list uses list semantics with descriptive link text.
+- [x] Lint, typecheck, and build pass against the generated types.
 
 ## Comments

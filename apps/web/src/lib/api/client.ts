@@ -3,12 +3,20 @@ import type { components } from "./schema";
 export type Article = components["schemas"]["Article"];
 export type Source = components["schemas"]["Source"];
 export type ArticlePage = components["schemas"]["ArticleListResponse"];
+export type Competition = components["schemas"]["Competition"];
+export type Team = components["schemas"]["Team"];
+export type Match = components["schemas"]["Match"];
+export type MatchStatus = components["schemas"]["MatchStatus"];
+export type MatchPage = components["schemas"]["MatchListResponse"];
 
 /** How stale the feed may be, in seconds. Matches the slice's ISR window. */
 export const REVALIDATE_SECONDS = 60;
 
 /** Page size the feed asks for; the API caps it at 100. */
 export const FEED_PAGE_SIZE = 20;
+
+/** Page size the Match Center asks for; the API caps it at 100. */
+export const MATCH_PAGE_SIZE = 20;
 
 const apiBase = () => process.env.API_INTERNAL_URL || "http://localhost:8080";
 
@@ -94,4 +102,53 @@ export async function getArticle(slug: string): Promise<Article | null> {
 /** Reads every configured outlet, the outlet filter's vocabulary. */
 export function listSources(): Promise<Source[]> {
   return request<Source[]>("/api/v1/sources");
+}
+
+export interface MatchQuery {
+  competition?: string;
+  from?: string;
+  to?: string;
+  status?: MatchStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** Reads one page of fixtures ordered by kick-off, within the given window. */
+export function listMatches({
+  competition,
+  from,
+  to,
+  status,
+  limit = MATCH_PAGE_SIZE,
+  offset = 0,
+}: MatchQuery = {}): Promise<MatchPage> {
+  return request<MatchPage>("/api/v1/matches", {
+    competition,
+    from,
+    to,
+    status,
+    limit,
+    offset,
+  });
+}
+
+/** Reads one match, or null when no match has that ID. */
+export async function getMatch(id: number): Promise<Match | null> {
+  const response = await fetch(buildUrl(`/api/v1/matches/${id}`), {
+    next: { revalidate: REVALIDATE_SECONDS },
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new ApiError("request for the match failed", response.status);
+  }
+
+  return (await response.json()) as Match;
+}
+
+/** Reads every stored competition, the Match Center filter's vocabulary. */
+export function listCompetitions(): Promise<Competition[]> {
+  return request<Competition[]>("/api/v1/competitions");
 }
