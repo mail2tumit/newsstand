@@ -104,8 +104,10 @@ export function FavoriteTeamPicker({
   }
 
   const handleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const teamId = Number(event.target.value);
-    mutation.mutate(Number.isNaN(teamId) ? null : teamId);
+    const raw = event.target.value;
+    // The "None" option carries an empty value: clearing must send null
+    // (Number("") is 0, which the API rightly rejects as an unknown team).
+    mutation.mutate(raw === "" ? null : Number(raw));
   };
 
   return (

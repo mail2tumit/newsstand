@@ -22,6 +22,15 @@ const SessionExpiry = 7 * 24 * time.Hour
 
 var ErrInvalidToken = errors.New("invalid session token")
 
+// MinSessionSecretBytes is the shortest session secret sign/verify will
+// accept. HS256 is only as strong as its key, so a trivially short secret
+// (a stray placeholder, a one-word env value) is refused outright rather
+// than quietly signing forgeable sessions. 32 bytes matches the SHA-256
+// output size.
+const MinSessionSecretBytes = 32
+
+var errSecretTooShort = errors.New("session secret too short")
+
 type claims struct {
 	Sub int64 `json:"sub"`
 	Iat int64 `json:"iat"`
@@ -32,8 +41,8 @@ func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
 // SignSession mints a signed session token for a user ID.
 func SignSession(secret []byte, userID int64, now time.Time) (string, error) {
-	if len(secret) == 0 {
-		return "", errors.New("session secret is empty")
+	if len(secret) < MinSessionSecretBytes {
+		return "", fmt.Errorf("%w: need at least %d bytes, got %d", errSecretTooShort, MinSessionSecretBytes, len(secret))
 	}
 	header := b64([]byte(`{"alg":"HS256","typ":"JWT"}`))
 	payload, err := json.Marshal(claims{
@@ -50,7 +59,7 @@ func SignSession(secret []byte, userID int64, now time.Time) (string, error) {
 
 // VerifySession returns the user ID for a valid, unexpired token.
 func VerifySession(secret []byte, token string, now time.Time) (int64, error) {
-	if len(secret) == 0 {
+	if len(secret) < MinSessionSecretBytes {
 		return 0, ErrInvalidToken
 	}
 	parts := strings.Split(token, ".")

@@ -13,12 +13,100 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/tumit/newsstand/apps/api/internal/api"
 	"github.com/tumit/newsstand/apps/api/internal/auth"
+	"github.com/tumit/newsstand/apps/api/internal/db"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
 
+// commentTarget names the community surface a comment or reaction attaches
+// to: exactly one Article or one match. The kind+id tag replaces a pair of
+// nullable IDs, so call sites never juggle which side is valid — the
+// article-vs-match choice lives in the methods below.
 type commentTarget struct {
-	articleID pgtype.Int8
-	matchID   pgtype.Int8
+	kind targetKind
+	id   int64
+}
+
+type targetKind int
+
+const (
+	targetArticle targetKind = iota
+	targetMatch
+)
+
+func articleTarget(id int64) commentTarget { return commentTarget{kind: targetArticle, id: id} }
+
+func matchTarget(id int64) commentTarget { return commentTarget{kind: targetMatch, id: id} }
+
+// articleID/matchID expose the target in the shape the sqlc queries take:
+// the chosen side valid, the other invalid.
+func (t commentTarget) articleID() pgtype.Int8 {
+	if t.kind == targetArticle {
+		return pgInt8(t.id)
+	}
+	return pgtype.Int8{}
+}
+
+func (t commentTarget) matchID() pgtype.Int8 {
+	if t.kind == targetMatch {
+		return pgInt8(t.id)
+	}
+	return pgtype.Int8{}
+}
+
+func (t commentTarget) listParams(limit, offset int32) db.ListTopLevelCommentsParams {
+	return db.ListTopLevelCommentsParams{
+		ArticleID:  t.articleID(),
+		MatchID:    t.matchID(),
+		PageLimit:  limit,
+		PageOffset: offset,
+	}
+}
+
+func (t commentTarget) countParams() db.CountReactionsParams {
+	return db.CountReactionsParams{ArticleID: t.articleID(), MatchID: t.matchID()}
+}
+
+func (t commentTarget) viewerParams(userID int64) db.ViewerUpvotedParams {
+	return db.ViewerUpvotedParams{UserID: userID, ArticleID: t.articleID(), MatchID: t.matchID()}
+}
+
+func (t commentTarget) createParams(authorID int64, parentID pgtype.Int8, body string) db.CreateCommentParams {
+	return db.CreateCommentParams{
+		AuthorID:  authorID,
+		ArticleID: t.articleID(),
+		MatchID:   t.matchID(),
+		ParentID:  parentID,
+		Body:      body,
+	}
+}
+
+// matchesComment reports whether row sits on this target (used to reject a
+// reply whose parent lives on a different target).
+func (t commentTarget) matchesComment(row db.GetCommentByIDRow) bool {
+	switch t.kind {
+	case targetArticle:
+		return row.ArticleID.Valid && row.ArticleID.Int64 == t.id
+	default:
+		return row.MatchID.Valid && row.MatchID.Int64 == t.id
+	}
+}
+
+// applyReaction sets (set=true) or withdraws (set=false) userID's upvote on
+// this target. The article-vs-match choice is encapsulated here so handlers
+// never branch on the target kind.
+func (t commentTarget) applyReaction(ctx context.Context, store CommunityStore, userID int64, set bool) error {
+	switch t.kind {
+	case targetArticle:
+		if set {
+			return store.UpsertArticleReaction(ctx, db.UpsertArticleReactionParams{UserID: userID, ArticleID: t.articleID()})
+		}
+		return store.DeleteArticleReaction(ctx, db.DeleteArticleReactionParams{UserID: userID, ArticleID: t.articleID()})
+	default:
+		if set {
+			return store.UpsertMatchReaction(ctx, db.UpsertMatchReactionParams{UserID: userID, MatchID: t.matchID()})
+		}
+		return store.DeleteMatchReaction(ctx, db.DeleteMatchReactionParams{UserID: userID, MatchID: t.matchID()})
+	}
 }
 
 func (h *Handler) resolveArticle(c *gin.Context, slug string) (int64, bool) {
@@ -50,14 +138,19 @@ func (h *Handler) resolveMatch(c *gin.Context, id int64) (int64, bool) {
 	return id, true
 }
 
-// gateWrite applies the per-IP rate limit, then Turnstile, before a write
-// settles. Either failing writes nothing.
-func (h *Handler) gateWrite(c *gin.Context, limiter *ratelimit.Limiter, token *string) bool {
+// gateRateLimit applies the per-IP limiter before a write settles.
+func (h *Handler) gateRateLimit(c *gin.Context, limiter *ratelimit.Limiter) bool {
 	if limiter != nil && !limiter.Allow(c.ClientIP()) {
 		c.Header("Retry-After", "60")
 		writeError(c, http.StatusTooManyRequests, "rate_limited", "too many writes from this network; try again in a minute")
 		return false
 	}
+	return true
+}
+
+// gateTurnstile verifies the bot-defense token when a verifier is
+// configured; a nil verifier (local development) skips the check.
+func (h *Handler) gateTurnstile(c *gin.Context, token *string) bool {
 	if h.turnstile != nil {
 		tok := ""
 		if token != nil {
@@ -76,6 +169,14 @@ func (h *Handler) gateWrite(c *gin.Context, limiter *ratelimit.Limiter, token *s
 		}
 	}
 	return true
+}
+
+// gateWrite applies the per-IP rate limit, then Turnstile, before a write
+// settles. Either failing writes nothing. Creation/set writes use this;
+// deletes — which ticket 04 does not Turnstile-gate — call gateRateLimit
+// alone and stay rate-limited.
+func (h *Handler) gateWrite(c *gin.Context, limiter *ratelimit.Limiter, token *string) bool {
+	return h.gateRateLimit(c, limiter) && h.gateTurnstile(c, token)
 }
 
 func validateCommentBody(c *gin.Context, body string) (string, bool) {
