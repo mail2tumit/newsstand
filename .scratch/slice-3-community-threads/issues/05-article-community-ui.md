@@ -10,15 +10,15 @@ The shared navigation gains the auth state: sign-in link when signed out, the re
 
 **Status:** ready-for-agent
 
-- [ ] TanStack Query is installed and provided for the community islands only; the article body stays a Server Component with its existing revalidation and metadata untouched.
-- [ ] The article page shows the comment thread (top-level comments with nested replies, author names, and favourite-team badges where present) and the upvote count/state, readable without signing in.
-- [ ] A signed-in reader can post a top-level comment and a reply (one level only — replies have no reply action), and each appears immediately, then reconciles with the server response.
-- [ ] Posting obtains a Turnstile token client-side and sends it with the write; a rejected post shows an error, removes the optimistic comment, and loses none of the reader's typed text.
-- [ ] A reader can edit and delete their own comments from the UI, see the change optimistically, and see it restored with an error if the server rejects it; nobody else's comments show edit/delete controls.
-- [ ] The upvote toggle updates count and pressed state optimistically, withdraws on second press, and rolls back on failure.
-- [ ] Signed-out readers see threads and counts plus a sign-in prompt instead of composer/actions; signing in returns to the same article; an expired-session failure tells the reader their session ended and offers sign-in again.
-- [ ] The shared navigation shows sign-in action when signed out and identity plus sign-out when signed in, with correct current-page semantics and keyboard/screen-reader accessibility.
-- [ ] Loading, empty-thread ("be the first to comment"), and recoverable error states render deliberately; the thread uses list semantics with descriptive action labels and reflows to one column on narrow screens.
-- [ ] Lint, typecheck, and build pass; no UI test framework is added, and no authenticated response is served from ISR cache.
+- [x] TanStack Query is installed and provided for the community islands only; the article body stays a Server Component with its existing revalidation and metadata untouched.
+- [x] The article page shows the comment thread (top-level comments with nested replies, author names, and favourite-team badges where present) and the upvote count/state, readable without signing in.
+- [x] A signed-in reader can post a top-level comment and a reply (one level only — replies have no reply action), and each appears immediately, then reconciles with the server response.
+- [x] Posting obtains a Turnstile token client-side and sends it with the write; a rejected post shows an error, removes the optimistic comment, and loses none of the reader's typed text.
+- [x] A reader can edit and delete their own comments from the UI, see the change optimistically, and see it restored with an error if the server rejects it; nobody else's comments show edit/delete controls.
+- [x] The upvote toggle updates count and pressed state optimistically, withdraws on second press, and rolls back on failure.
+- [x] Signed-out readers see threads and counts plus a sign-in prompt instead of composer/actions; signing in returns to the same article; an expired-session failure tells the reader their session ended and offers sign-in again.
+- [x] The shared navigation shows sign-in action when signed out and identity plus sign-out when signed in, with correct current-page semantics and keyboard/screen-reader accessibility.
+- [x] Loading, empty-thread ("be the first to comment"), and recoverable error states render deliberately; the thread uses list semantics with descriptive action labels and reflows to one column on narrow screens.
+- [x] Lint, typecheck, and build pass; no UI test framework is added, and no authenticated response is served from ISR cache.
 
 ## Comments
