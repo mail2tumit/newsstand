@@ -16,6 +16,7 @@ Errors map to something the caller can act on: a 429 or 403 means the request bu
 - [ ] HTTP errors map to typed errors distinguishing an exhausted request budget from a server error and a decode failure.
 - [ ] Every request carries the configured timeout and fails cleanly on a cancelled context.
 - [ ] Tests use `httptest` to assert request shape, decoding from fixtures, and the 429, 5xx, and malformed-body paths.
+- [ ] A fixture test pins the date-window boundary behaviour (`dateFrom`/`dateTo` inclusivity) rather than assuming it, and the sync's window is documented in UTC dates.
 - [ ] No test reads the real API, the network, or `FOOTBALL_DATA_API_TOKEN`.
 - [ ] Go tests, `go vet`, and formatting pass.
 

@@ -4,7 +4,7 @@
 
 The sync takes the provider client and a store as interfaces, mirroring the RSS seam, and one run does: fetch the configured competitions, upsert them, then for each competition fetch its matches in the configured date window and upsert those along with any teams they reference. Upserts update mutable fields by provider ID and never delete rows the provider stopped sending. A failed competition fetch is logged with the competition and the run continues; a total failure is reported as a failed run.
 
-The job has its own interval and context. When `FOOTBALL_DATA_API_TOKEN` is unset the job is disabled with a log line and the worker still runs RSS ingestion. Shutdown stays bounded across both jobs. The request budget stays inside the free tier: one competitions request per run, one matches request per competition per run, and a default interval of fifteen minutes.
+The job has its own interval and context. When `FOOTBALL_DATA_API_TOKEN` is unset the job is disabled with a log line and the worker still runs RSS ingestion. Shutdown stays bounded across both jobs. The request budget stays inside the free tier: one competitions request per run, one matches request per competition per run, a default interval of fifteen minutes, and at most eight configured competition codes, since the worker syncs immediately at startup and a run's requests arrive as a burst under the ten-a-minute cap.
 
 Tests use fixture JSON and a recording store to assert the upserts requested, that a failing competition does not stop the rest, that a missing token disables the job, and that cancellation returns promptly. No network, no token, no database.
 
@@ -20,8 +20,9 @@ Tests use fixture JSON and a recording store to assert the upserts requested, th
 - [ ] The job runs on its own interval alongside RSS ingestion, and one job's failure does not stop the other.
 - [ ] An unset `FOOTBALL_DATA_API_TOKEN` disables the match job with a clear log line while RSS ingestion continues.
 - [ ] Shutdown remains bounded and both jobs return promptly on cancellation.
-- [ ] Configuration documents the token, interval, configured competition codes, and match date window, with defaults in `.env.example`.
-- [ ] Tests use fixtures and a recording store to cover the upserts requested, per-competition isolation, the disabled-without-token path, and cancellation.
-- [ ] Go tests, `go vet`, formatting, lint, and build pass.
+- [ ] Worker-only configuration carries the token, interval, configured competition codes (at most eight, with the cap stated where they are documented), and the match date window; `.env.example` holds the non-secret defaults.
+- [ ] Provider statuses map to the stored five-value enum per the spec's mapping, and a test covers a status the enum does not name directly.
+- [ ] Tests use fixtures and a recording store to cover the upserts requested, per-competition isolation, the request count per run, the disabled-without-token path, and cancellation.
+- [ ] Go tests, `go vet`, `gofmt`, and the build pass.
 
 ## Comments

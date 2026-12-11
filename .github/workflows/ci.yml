@@ -32,6 +32,16 @@ jobs:
           sqlc generate -f sqlc.yaml
           git diff --exit-code internal/api internal/db
 
+      - name: Check formatting and vet
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt needed for:"
+            echo "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+
       - name: Run Go tests
         run: go test -v ./...
 
