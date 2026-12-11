@@ -105,6 +105,44 @@ type ArticleListResponse struct {
 	NextOffset *int      `json:"nextOffset"`
 }
 
+// CommentAuthor A comment's author, with their favourite Team as a badge when set.
+type CommentAuthor struct {
+	AvatarUrl *string `json:"avatarUrl"`
+
+	// FavoriteTeam One side of a fixture.
+	FavoriteTeam *Team  `json:"favoriteTeam,omitempty"`
+	Id           int64  `json:"id"`
+	Name         string `json:"name"`
+}
+
+// CommentThreadResponse defines model for CommentThreadResponse.
+type CommentThreadResponse struct {
+	Comments   []CommunityComment `json:"comments"`
+	HasMore    bool               `json:"hasMore"`
+	NextOffset *int               `json:"nextOffset"`
+
+	// ReactionCount Upvotes on the target (Article or match) itself.
+	ReactionCount int64 `json:"reactionCount"`
+
+	// ViewerUpvoted Whether the viewer has upvoted the target.
+	ViewerUpvoted bool `json:"viewerUpvoted"`
+}
+
+// CommunityComment One comment; replies nest exactly one level deep.
+type CommunityComment struct {
+	// Author A comment's author, with their favourite Team as a badge when set.
+	Author    CommentAuthor `json:"author"`
+	Body      string        `json:"body"`
+	CreatedAt time.Time     `json:"createdAt"`
+	EditedAt  *time.Time    `json:"editedAt"`
+	Id        int64         `json:"id"`
+
+	// Mine True when the viewer authored this comment.
+	Mine     bool               `json:"mine"`
+	ParentId *int64             `json:"parentId"`
+	Replies  []CommunityComment `json:"replies"`
+}
+
 // Competition A competition the Match Center filter lists, identified by the provider's code.
 type Competition struct {
 	// Code The provider's short code, used as the filter value.
@@ -118,6 +156,28 @@ type Competition struct {
 
 	// Name Example: Premier League
 	Name string `json:"name"`
+}
+
+// CreateCommentRequest defines model for CreateCommentRequest.
+type CreateCommentRequest struct {
+	Body string `json:"body"`
+
+	// ParentId Top-level comment to reply to; omit for a top-level comment.
+	ParentId *int64 `json:"parentId"`
+
+	// TurnstileToken Turnstile token, required when bot verification is configured.
+	TurnstileToken *string `json:"turnstileToken"`
+}
+
+// CurrentUser The signed-in user, as the who-am-I read reports it.
+type CurrentUser struct {
+	AvatarUrl *string             `json:"avatarUrl"`
+	Email     openapi_types.Email `json:"email"`
+
+	// FavoriteTeam One side of a fixture.
+	FavoriteTeam *Team  `json:"favoriteTeam,omitempty"`
+	Id           int64  `json:"id"`
+	Name         string `json:"name"`
 }
 
 // ErrorResponse defines model for ErrorResponse.
@@ -173,6 +233,24 @@ type MatchListResponse struct {
 // MatchStatus The stored match state. Provider statuses are mapped onto these five.
 type MatchStatus string
 
+// ReactionRequest defines model for ReactionRequest.
+type ReactionRequest struct {
+	// TurnstileToken Turnstile token, required when bot verification is configured.
+	TurnstileToken *string `json:"turnstileToken"`
+}
+
+// ReactionState defines model for ReactionState.
+type ReactionState struct {
+	Count   int64 `json:"count"`
+	Upvoted bool  `json:"upvoted"`
+}
+
+// SetFavoriteTeamRequest defines model for SetFavoriteTeamRequest.
+type SetFavoriteTeamRequest struct {
+	// TeamId Team ID to set, or null to clear the favourite Team.
+	TeamId *int64 `json:"teamId"`
+}
+
 // Source The outlet an article came from.
 type Source struct {
 	Id int64 `json:"id"`
@@ -200,6 +278,11 @@ type Team struct {
 	ShortName *string `json:"shortName"`
 }
 
+// UpdateCommentRequest defines model for UpdateCommentRequest.
+type UpdateCommentRequest struct {
+	Body string `json:"body"`
+}
+
 // ListArticlesParams defines parameters for ListArticles.
 type ListArticlesParams struct {
 	// League Restrict to one or more leagues. Repeat the parameter to broaden the result.
@@ -213,6 +296,24 @@ type ListArticlesParams struct {
 
 	// Offset Number of articles to skip.
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListArticleCommentsParams defines parameters for ListArticleComments.
+type ListArticleCommentsParams struct {
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GoogleCallbackParams defines parameters for GoogleCallback.
+type GoogleCallbackParams struct {
+	Code  string `form:"code" json:"code"`
+	State string `form:"state" json:"state"`
+}
+
+// LoginGoogleParams defines parameters for LoginGoogle.
+type LoginGoogleParams struct {
+	// ReturnTo Local path to return to after sign-in. Non-local values are ignored.
+	ReturnTo *string `form:"returnTo,omitempty" json:"returnTo,omitempty"`
 }
 
 // ListMatchesParams defines parameters for ListMatches.
@@ -236,6 +337,36 @@ type ListMatchesParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListMatchCommentsParams defines parameters for ListMatchComments.
+type ListMatchCommentsParams struct {
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// CreateArticleCommentJSONRequestBody defines body for CreateArticleComment for application/json ContentType.
+type CreateArticleCommentJSONRequestBody = CreateCommentRequest
+
+// WithdrawArticleReactionJSONRequestBody defines body for WithdrawArticleReaction for application/json ContentType.
+type WithdrawArticleReactionJSONRequestBody = ReactionRequest
+
+// UpsertArticleReactionJSONRequestBody defines body for UpsertArticleReaction for application/json ContentType.
+type UpsertArticleReactionJSONRequestBody = ReactionRequest
+
+// UpdateCommentJSONRequestBody defines body for UpdateComment for application/json ContentType.
+type UpdateCommentJSONRequestBody = UpdateCommentRequest
+
+// CreateMatchCommentJSONRequestBody defines body for CreateMatchComment for application/json ContentType.
+type CreateMatchCommentJSONRequestBody = CreateCommentRequest
+
+// WithdrawMatchReactionJSONRequestBody defines body for WithdrawMatchReaction for application/json ContentType.
+type WithdrawMatchReactionJSONRequestBody = ReactionRequest
+
+// UpsertMatchReactionJSONRequestBody defines body for UpsertMatchReaction for application/json ContentType.
+type UpsertMatchReactionJSONRequestBody = ReactionRequest
+
+// SetFavoriteTeamJSONRequestBody defines body for SetFavoriteTeam for application/json ContentType.
+type SetFavoriteTeamJSONRequestBody = SetFavoriteTeamRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListArticles List articles for the news feed, newest first
@@ -244,6 +375,36 @@ type ServerInterface interface {
 	// GetArticle Read a single article by slug
 	// (GET /api/v1/articles/{slug})
 	GetArticle(c *gin.Context, slug string)
+	// ListArticleComments Read an Article's comment thread, oldest first, replies nested one level
+	// (GET /api/v1/articles/{slug}/comments)
+	ListArticleComments(c *gin.Context, slug string, params ListArticleCommentsParams)
+	// CreateArticleComment Post a comment (or one-level reply) on an Article; sign-in required
+	// (POST /api/v1/articles/{slug}/comments)
+	CreateArticleComment(c *gin.Context, slug string)
+	// WithdrawArticleReaction Withdraw the viewer's upvote on an Article (idempotent)
+	// (DELETE /api/v1/articles/{slug}/reaction)
+	WithdrawArticleReaction(c *gin.Context, slug string)
+	// UpsertArticleReaction Set the viewer's upvote on an Article (idempotent)
+	// (PUT /api/v1/articles/{slug}/reaction)
+	UpsertArticleReaction(c *gin.Context, slug string)
+	// GoogleCallback Google OAuth callback; sets the session cookie and redirects back
+	// (GET /api/v1/auth/google/callback)
+	GoogleCallback(c *gin.Context, params GoogleCallbackParams)
+	// LoginGoogle Start Google sign-in, redirecting to Google
+	// (GET /api/v1/auth/google/login)
+	LoginGoogle(c *gin.Context, params LoginGoogleParams)
+	// Logout Clear the session cookie
+	// (POST /api/v1/auth/logout)
+	Logout(c *gin.Context)
+	// GetMe The signed-in user, or 401 when anonymous
+	// (GET /api/v1/auth/me)
+	GetMe(c *gin.Context)
+	// DeleteComment Delete one of the signed-in user's own comments (replies go with a top-level comment)
+	// (DELETE /api/v1/comments/{id})
+	DeleteComment(c *gin.Context, id int64)
+	// UpdateComment Edit one of the signed-in user's own comments
+	// (PATCH /api/v1/comments/{id})
+	UpdateComment(c *gin.Context, id int64)
 	// ListCompetitions List the stored competitions, which is the Match Center filter's vocabulary
 	// (GET /api/v1/competitions)
 	ListCompetitions(c *gin.Context)
@@ -256,9 +417,27 @@ type ServerInterface interface {
 	// GetMatch Read one match with its competition and both teams
 	// (GET /api/v1/matches/{id})
 	GetMatch(c *gin.Context, id int64)
+	// ListMatchComments Read a match's comment thread, oldest first, replies nested one level
+	// (GET /api/v1/matches/{id}/comments)
+	ListMatchComments(c *gin.Context, id int64, params ListMatchCommentsParams)
+	// CreateMatchComment Post a comment (or one-level reply) on a match; sign-in required
+	// (POST /api/v1/matches/{id}/comments)
+	CreateMatchComment(c *gin.Context, id int64)
+	// WithdrawMatchReaction Withdraw the viewer's upvote on a match (idempotent)
+	// (DELETE /api/v1/matches/{id}/reaction)
+	WithdrawMatchReaction(c *gin.Context, id int64)
+	// UpsertMatchReaction Set the viewer's upvote on a match (idempotent)
+	// (PUT /api/v1/matches/{id}/reaction)
+	UpsertMatchReaction(c *gin.Context, id int64)
+	// SetFavoriteTeam Set (or clear, with null) the signed-in user's favourite Team
+	// (PUT /api/v1/me/favorite-team)
+	SetFavoriteTeam(c *gin.Context)
 	// ListSources List the configured outlets, which is the outlet filter's vocabulary
 	// (GET /api/v1/sources)
 	ListSources(c *gin.Context)
+	// ListTeams List the stored Teams, the favourite-team picker's vocabulary
+	// (GET /api/v1/teams)
+	ListTeams(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -344,6 +523,263 @@ func (siw *ServerInterfaceWrapper) GetArticle(c *gin.Context) {
 	}
 
 	siw.Handler.GetArticle(c, slug)
+}
+
+// ListArticleComments operation middleware
+func (siw *ServerInterfaceWrapper) ListArticleComments(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListArticleCommentsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListArticleComments(c, slug, params)
+}
+
+// CreateArticleComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateArticleComment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateArticleComment(c, slug)
+}
+
+// WithdrawArticleReaction operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawArticleReaction(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.WithdrawArticleReaction(c, slug)
+}
+
+// UpsertArticleReaction operation middleware
+func (siw *ServerInterfaceWrapper) UpsertArticleReaction(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpsertArticleReaction(c, slug)
+}
+
+// GoogleCallback operation middleware
+func (siw *ServerInterfaceWrapper) GoogleCallback(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GoogleCallbackParams
+
+	// ------------- Required query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "code", c.Request.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter code: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "state", c.Request.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter state: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GoogleCallback(c, params)
+}
+
+// LoginGoogle operation middleware
+func (siw *ServerInterfaceWrapper) LoginGoogle(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LoginGoogleParams
+
+	// ------------- Optional query parameter "returnTo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returnTo", c.Request.URL.Query(), &params.ReturnTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter returnTo: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.LoginGoogle(c, params)
+}
+
+// Logout operation middleware
+func (siw *ServerInterfaceWrapper) Logout(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.Logout(c)
+}
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMe(c)
+}
+
+// DeleteComment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteComment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteComment(c, id)
+}
+
+// UpdateComment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateComment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateComment(c, id)
 }
 
 // ListCompetitions operation middleware
@@ -464,6 +900,138 @@ func (siw *ServerInterfaceWrapper) GetMatch(c *gin.Context) {
 	siw.Handler.GetMatch(c, id)
 }
 
+// ListMatchComments operation middleware
+func (siw *ServerInterfaceWrapper) ListMatchComments(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMatchCommentsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMatchComments(c, id, params)
+}
+
+// CreateMatchComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateMatchComment(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreateMatchComment(c, id)
+}
+
+// WithdrawMatchReaction operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawMatchReaction(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.WithdrawMatchReaction(c, id)
+}
+
+// UpsertMatchReaction operation middleware
+func (siw *ServerInterfaceWrapper) UpsertMatchReaction(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpsertMatchReaction(c, id)
+}
+
+// SetFavoriteTeam operation middleware
+func (siw *ServerInterfaceWrapper) SetFavoriteTeam(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetFavoriteTeam(c)
+}
+
 // ListSources operation middleware
 func (siw *ServerInterfaceWrapper) ListSources(c *gin.Context) {
 
@@ -475,6 +1043,19 @@ func (siw *ServerInterfaceWrapper) ListSources(c *gin.Context) {
 	}
 
 	siw.Handler.ListSources(c)
+}
+
+// ListTeams operation middleware
+func (siw *ServerInterfaceWrapper) ListTeams(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListTeams(c)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -511,4 +1092,20 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/competitions", wrapper.ListCompetitions)
 	router.GET(options.BaseURL+"/api/v1/matches", wrapper.ListMatches)
 	router.GET(options.BaseURL+"/api/v1/matches/:id", wrapper.GetMatch)
+	router.GET(options.BaseURL+"/api/v1/auth/google/login", wrapper.LoginGoogle)
+	router.GET(options.BaseURL+"/api/v1/auth/google/callback", wrapper.GoogleCallback)
+	router.POST(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
+	router.GET(options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
+	router.PUT(options.BaseURL+"/api/v1/me/favorite-team", wrapper.SetFavoriteTeam)
+	router.GET(options.BaseURL+"/api/v1/teams", wrapper.ListTeams)
+	router.GET(options.BaseURL+"/api/v1/articles/:slug/comments", wrapper.ListArticleComments)
+	router.POST(options.BaseURL+"/api/v1/articles/:slug/comments", wrapper.CreateArticleComment)
+	router.GET(options.BaseURL+"/api/v1/matches/:id/comments", wrapper.ListMatchComments)
+	router.POST(options.BaseURL+"/api/v1/matches/:id/comments", wrapper.CreateMatchComment)
+	router.DELETE(options.BaseURL+"/api/v1/comments/:id", wrapper.DeleteComment)
+	router.PATCH(options.BaseURL+"/api/v1/comments/:id", wrapper.UpdateComment)
+	router.DELETE(options.BaseURL+"/api/v1/articles/:slug/reaction", wrapper.WithdrawArticleReaction)
+	router.PUT(options.BaseURL+"/api/v1/articles/:slug/reaction", wrapper.UpsertArticleReaction)
+	router.DELETE(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.WithdrawMatchReaction)
+	router.PUT(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.UpsertMatchReaction)
 }
