@@ -21,6 +21,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List articles for the news feed, newest first */
+        get: operations["listArticles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the configured outlets, which is the outlet filter's vocabulary */
+        get: operations["listSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/articles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a single article by slug */
+        get: operations["getArticle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -34,6 +85,45 @@ export interface components {
             database: "up" | "down";
             /** Format: date-time */
             timestamp: string;
+        };
+        /** @description The outlet an article came from. */
+        Source: {
+            /** Format: int64 */
+            id: number;
+            /** @example BBC Sport */
+            name: string;
+            /** @example bbc-sport */
+            slug: string;
+        };
+        /** @description One news item from one outlet. A record about a story and a pointer to it, never the outlet's full text. */
+        Article: {
+            /** @example premier-league-title-race-tightens-bbc-sport */
+            slug: string;
+            title: string;
+            /** @description Trimmed plain-text summary, at most about 300 characters. */
+            summary: string;
+            /** Format: uri */
+            sourceUrl: string;
+            /** Format: uri */
+            imageUrl?: string | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * @description Competition label, or the catch-all label when it could not be derived.
+             * @example premier-league
+             */
+            league: string;
+            source: components["schemas"]["Source"];
+        };
+        ArticleListResponse: {
+            articles: components["schemas"]["Article"][];
+            hasMore: boolean;
+            nextOffset?: number | null;
+        };
+        ErrorResponse: {
+            /** @example not_found */
+            code: string;
+            message: string;
         };
     };
     responses: never;
@@ -69,6 +159,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    listArticles: {
+        parameters: {
+            query?: {
+                /** @description Restrict to one or more leagues. Repeat the parameter to broaden the result. */
+                league?: string[];
+                /** @description Restrict to one or more outlet slugs. Repeat the parameter to broaden the result. */
+                source?: string[];
+                /** @description Page size. */
+                limit?: number;
+                /** @description Number of articles to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of articles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleListResponse"];
+                };
+            };
+            /** @description Invalid paging parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every configured outlet, ordered by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"][];
+                };
+            };
+        };
+    };
+    getArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The article and its source attribution */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            /** @description No article with that slug */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

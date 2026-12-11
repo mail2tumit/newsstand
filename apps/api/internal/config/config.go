@@ -1,11 +1,19 @@
 package config
 
-import "os"
+import (
+	"log"
+	"os"
+	"time"
+)
+
+// DefaultPollInterval is how often the feed worker re-reads its outlets.
+const DefaultPollInterval = 10 * time.Minute
 
 // Config holds runtime settings loaded from environment variables.
 type Config struct {
-	Port        string
-	DatabaseURL string
+	Port         string
+	DatabaseURL  string
+	PollInterval time.Duration
 }
 
 // Load reads configuration with local development defaults.
@@ -24,7 +32,24 @@ func Load() Config {
 	}
 
 	return Config{
-		Port:        port,
-		DatabaseURL: dbURL,
+		Port:         port,
+		DatabaseURL:  dbURL,
+		PollInterval: pollInterval(),
 	}
+}
+
+// pollInterval reads WORKER_POLL_INTERVAL, falling back to the default rather
+// than refusing to start over a typo.
+func pollInterval() time.Duration {
+	raw := os.Getenv("WORKER_POLL_INTERVAL")
+	if raw == "" {
+		return DefaultPollInterval
+	}
+
+	interval, err := time.ParseDuration(raw)
+	if err != nil || interval <= 0 {
+		log.Printf("warning: invalid WORKER_POLL_INTERVAL %q; using %s", raw, DefaultPollInterval)
+		return DefaultPollInterval
+	}
+	return interval
 }

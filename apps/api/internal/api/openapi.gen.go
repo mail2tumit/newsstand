@@ -4,9 +4,12 @@
 package api
 
 import (
+	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 )
 
 // Defines values for HealthResponseDatabase.
@@ -45,6 +48,42 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Article One news item from one outlet. A record about a story and a pointer to it, never the outlet's full text.
+type Article struct {
+	ImageUrl *string `json:"imageUrl"`
+
+	// League Competition label, or the catch-all label when it could not be derived.
+	//
+	// Example: premier-league
+	League      string    `json:"league"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// Slug Example: premier-league-title-race-tightens-bbc-sport
+	Slug string `json:"slug"`
+
+	// Source The outlet an article came from.
+	Source    Source `json:"source"`
+	SourceUrl string `json:"sourceUrl"`
+
+	// Summary Trimmed plain-text summary, at most about 300 characters.
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+}
+
+// ArticleListResponse defines model for ArticleListResponse.
+type ArticleListResponse struct {
+	Articles   []Article `json:"articles"`
+	HasMore    bool      `json:"hasMore"`
+	NextOffset *int      `json:"nextOffset"`
+}
+
+// ErrorResponse defines model for ErrorResponse.
+type ErrorResponse struct {
+	// Code Example: not_found
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	Database HealthResponseDatabase `json:"database"`
@@ -61,11 +100,46 @@ type HealthResponseDatabase string
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
 
+// Source The outlet an article came from.
+type Source struct {
+	Id int64 `json:"id"`
+
+	// Name Example: BBC Sport
+	Name string `json:"name"`
+
+	// Slug Example: bbc-sport
+	Slug string `json:"slug"`
+}
+
+// ListArticlesParams defines parameters for ListArticles.
+type ListArticlesParams struct {
+	// League Restrict to one or more leagues. Repeat the parameter to broaden the result.
+	League *[]string `form:"league,omitempty" json:"league,omitempty"`
+
+	// Source Restrict to one or more outlet slugs. Repeat the parameter to broaden the result.
+	Source *[]string `form:"source,omitempty" json:"source,omitempty"`
+
+	// Limit Page size.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of articles to skip.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListArticles List articles for the news feed, newest first
+	// (GET /api/v1/articles)
+	ListArticles(c *gin.Context, params ListArticlesParams)
+	// GetArticle Read a single article by slug
+	// (GET /api/v1/articles/{slug})
+	GetArticle(c *gin.Context, slug string)
 	// GetHealthz Service and database health check
 	// (GET /api/v1/healthz)
 	GetHealthz(c *gin.Context)
+	// ListSources List the configured outlets, which is the outlet filter's vocabulary
+	// (GET /api/v1/sources)
+	ListSources(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -76,6 +150,82 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ListArticles operation middleware
+func (siw *ServerInterfaceWrapper) ListArticles(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListArticlesParams
+
+	// ------------- Optional query parameter "league" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "league", c.Request.URL.Query(), &params.League, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter league: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", c.Request.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter source: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListArticles(c, params)
+}
+
+// GetArticle operation middleware
+func (siw *ServerInterfaceWrapper) GetArticle(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetArticle(c, slug)
+}
 
 // GetHealthz operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthz(c *gin.Context) {
@@ -88,6 +238,19 @@ func (siw *ServerInterfaceWrapper) GetHealthz(c *gin.Context) {
 	}
 
 	siw.Handler.GetHealthz(c)
+}
+
+// ListSources operation middleware
+func (siw *ServerInterfaceWrapper) ListSources(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListSources(c)
 }
 
 // GinServerOptions provides options for the Gin server.
@@ -118,4 +281,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	}
 
 	router.GET(options.BaseURL+"/api/v1/healthz", wrapper.GetHealthz)
+	router.GET(options.BaseURL+"/api/v1/articles", wrapper.ListArticles)
+	router.GET(options.BaseURL+"/api/v1/sources", wrapper.ListSources)
+	router.GET(options.BaseURL+"/api/v1/articles/:slug", wrapper.GetArticle)
 }
