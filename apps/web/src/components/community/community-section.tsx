@@ -13,6 +13,7 @@ import { CommentComposer } from "./comment-composer";
 import { CommentItem } from "./comment-item";
 import { CommunityScope } from "./community-scope";
 import { threadQueryKey } from "./community-types";
+import { FavoriteTeamPicker } from "./favorite-team-picker";
 import { MutationError, SignInPrompt } from "./mutation-error";
 import { UpvoteControl } from "./upvote-control";
 import { useCurrentUser } from "./use-current-user";
@@ -92,6 +93,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
       ) : userQuery.isPending ? null : (
         <SignInPrompt returnTo={pathname} action="to comment." />
       )}
+
+      <FavoriteTeamPicker user={user} target={target} returnTo={pathname} />
 
       {threadQuery.isPending ? (
         <div aria-busy="true" className="space-y-3">
