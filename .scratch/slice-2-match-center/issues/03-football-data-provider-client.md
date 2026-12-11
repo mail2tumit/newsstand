@@ -8,16 +8,16 @@ Errors map to something the caller can act on: a 429 or 403 means the request bu
 
 **Blocked by:** none.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A client type takes configuration (base URL, token), an `*http.Client`, and a timeout, and sends the auth header on every request.
-- [ ] It exposes competition listing and match listing by competition and date window, and nothing else.
-- [ ] Provider JSON decodes into provider-shaped structs covering competition code, name and emblem, team identity, name, short name, crest and colours, and match kick-off, status and scores.
-- [ ] HTTP errors map to typed errors distinguishing an exhausted request budget from a server error and a decode failure.
-- [ ] Every request carries the configured timeout and fails cleanly on a cancelled context.
-- [ ] Tests use `httptest` to assert request shape, decoding from fixtures, and the 429, 5xx, and malformed-body paths.
-- [ ] A fixture test pins the date-window boundary behaviour (`dateFrom`/`dateTo` inclusivity) rather than assuming it, and the sync's window is documented in UTC dates.
-- [ ] No test reads the real API, the network, or `FOOTBALL_DATA_API_TOKEN`.
-- [ ] Go tests, `go vet`, and formatting pass.
+- [x] A client type takes configuration (base URL, token), an `*http.Client`, and a timeout, and sends the auth header on every request.
+- [x] It exposes competition listing and match listing by competition and date window, and nothing else.
+- [x] Provider JSON decodes into provider-shaped structs covering competition code, name and emblem, team identity, name, short name, crest and colours, and match kick-off, status and scores.
+- [x] HTTP errors map to typed errors distinguishing an exhausted request budget from a server error and a decode failure.
+- [x] Every request carries the configured timeout and fails cleanly on a cancelled context.
+- [x] Tests use `httptest` to assert request shape, decoding from fixtures, and the 429, 5xx, and malformed-body paths.
+- [x] A fixture test pins the date-window boundary behaviour (`dateFrom`/`dateTo` inclusivity) rather than assuming it, and the sync's window is documented in UTC dates.
+- [x] No test reads the real API, the network, or `FOOTBALL_DATA_API_TOKEN`.
+- [x] Go tests, `go vet`, and formatting pass.
 
 ## Comments
