@@ -32,6 +32,17 @@ type stubStore struct {
 
 	sources    []db.ListSourcesRow
 	sourcesErr error
+
+	competitions    []db.ListCompetitionsRow
+	competitionsErr error
+
+	matches    []db.ListMatchesRow
+	matchesErr error
+	matchArg   db.ListMatchesParams
+
+	match    db.GetMatchByIDRow
+	matchErr error
+	matchID  int64
 }
 
 func (s *stubStore) PingDB(_ context.Context) (int32, error) {
@@ -75,6 +86,39 @@ func (s *stubStore) ListSources(_ context.Context) ([]db.ListSourcesRow, error) 
 	return s.sources, nil
 }
 
+func (s *stubStore) ListCompetitions(_ context.Context) ([]db.ListCompetitionsRow, error) {
+	if s.competitionsErr != nil {
+		return nil, s.competitionsErr
+	}
+	return s.competitions, nil
+}
+
+func (s *stubStore) ListMatches(_ context.Context, arg db.ListMatchesParams) ([]db.ListMatchesRow, error) {
+	s.matchArg = arg
+	if s.matchesErr != nil {
+		return nil, s.matchesErr
+	}
+	if s.matches != nil {
+		if int(arg.PageLimit) < len(s.matches) {
+			return s.matches[:arg.PageLimit], nil
+		}
+		return s.matches, nil
+	}
+	rows := make([]db.ListMatchesRow, 0, arg.PageLimit)
+	for i := 0; i < int(arg.PageLimit); i++ {
+		rows = append(rows, sampleMatchRow(int64(i+1)))
+	}
+	return rows, nil
+}
+
+func (s *stubStore) GetMatchByID(_ context.Context, id int64) (db.GetMatchByIDRow, error) {
+	s.matchID = id
+	if s.matchErr != nil {
+		return db.GetMatchByIDRow{}, s.matchErr
+	}
+	return s.match, nil
+}
+
 func sampleRow(slug string) db.ListArticlesRow {
 	return db.ListArticlesRow{
 		ID:          1,
@@ -105,6 +149,57 @@ func sampleArticleRow(slug string) db.GetArticleBySlugRow {
 		SourceID:    row.SourceID,
 		SourceName:  row.SourceName,
 		SourceSlug:  row.SourceSlug,
+	}
+}
+
+func sampleMatchRow(id int64) db.ListMatchesRow {
+	return db.ListMatchesRow{
+		ID:                   id,
+		ProviderID:           560000 + id,
+		KickoffAt:            pgtype.Timestamptz{Time: time.Date(2026, 12, 12, 17, 30, 0, 0, time.UTC), Valid: true},
+		Status:               "scheduled",
+		HomeScore:            pgtype.Int4{},
+		AwayScore:            pgtype.Int4{},
+		CompetitionID:        1,
+		CompetitionCode:      "PL",
+		CompetitionName:      "Premier League",
+		CompetitionEmblemUrl: pgtype.Text{String: "https://crests.football-data.org/PL.png", Valid: true},
+		HomeTeamID:           4,
+		HomeTeamName:         "Liverpool FC",
+		HomeTeamShortName:    pgtype.Text{String: "Liverpool", Valid: true},
+		HomeTeamCrestUrl:     pgtype.Text{String: "https://crests.football-data.org/64.png", Valid: true},
+		HomeTeamColours:      pgtype.Text{String: "Red / White", Valid: true},
+		AwayTeamID:           5,
+		AwayTeamName:         "Leeds United FC",
+		AwayTeamShortName:    pgtype.Text{String: "Leeds United", Valid: true},
+		AwayTeamCrestUrl:     pgtype.Text{String: "https://crests.football-data.org/341.png", Valid: true},
+		AwayTeamColours:      pgtype.Text{String: "White / Blue", Valid: true},
+	}
+}
+
+func sampleGetMatchRow(id int64) db.GetMatchByIDRow {
+	row := sampleMatchRow(id)
+	return db.GetMatchByIDRow{
+		ID:                   row.ID,
+		ProviderID:           row.ProviderID,
+		KickoffAt:            row.KickoffAt,
+		Status:               row.Status,
+		HomeScore:            row.HomeScore,
+		AwayScore:            row.AwayScore,
+		CompetitionID:        row.CompetitionID,
+		CompetitionCode:      row.CompetitionCode,
+		CompetitionName:      row.CompetitionName,
+		CompetitionEmblemUrl: row.CompetitionEmblemUrl,
+		HomeTeamID:           row.HomeTeamID,
+		HomeTeamName:         row.HomeTeamName,
+		HomeTeamShortName:    row.HomeTeamShortName,
+		HomeTeamCrestUrl:     row.HomeTeamCrestUrl,
+		HomeTeamColours:      row.HomeTeamColours,
+		AwayTeamID:           row.AwayTeamID,
+		AwayTeamName:         row.AwayTeamName,
+		AwayTeamShortName:    row.AwayTeamShortName,
+		AwayTeamCrestUrl:     row.AwayTeamCrestUrl,
+		AwayTeamColours:      row.AwayTeamColours,
 	}
 }
 
@@ -416,4 +511,274 @@ func TestGetArticle(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListCompetitions(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("returns the stored competitions", func(t *testing.T) {
+		store := &stubStore{competitions: []db.ListCompetitionsRow{
+			{ID: 1, Code: "CL", Name: "Champions League", EmblemUrl: pgtype.Text{}},
+			{ID: 2, Code: "PL", Name: "Premier League", EmblemUrl: pgtype.Text{String: "https://crests.football-data.org/PL.png", Valid: true}},
+		}}
+		router := NewRouter(NewHandler(store))
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/competitions", nil)
+		rec := httptest.NewRecorder()
+
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status code = %d, want %d (body: %s)", rec.Code, http.StatusOK, rec.Body.String())
+		}
+
+		var body []api.Competition
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("unmarshal response: %v", err)
+		}
+		if len(body) != 2 {
+			t.Fatalf("len(competitions) = %d, want 2", len(body))
+		}
+		if body[0].Code != "CL" || body[1].Name != "Premier League" {
+			t.Errorf("unexpected competitions: %+v", body)
+		}
+		if body[0].EmblemUrl != nil {
+			t.Errorf("emblemUrl = %q, want nil for a competition without one", *body[0].EmblemUrl)
+		}
+		if body[1].EmblemUrl == nil {
+			t.Errorf("emblemUrl = nil, want the stored URL")
+		}
+	})
+
+	t.Run("store failure becomes a server error", func(t *testing.T) {
+		router := NewRouter(NewHandler(&stubStore{competitionsErr: errors.New("boom")}))
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/competitions", nil)
+		rec := httptest.NewRecorder()
+
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status code = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+}
+
+func TestListMatches(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name            string
+		query           string
+		store           *stubStore
+		wantCode        int
+		wantCount       int
+		wantHasMore     bool
+		wantCompetition string
+		wantStatus      string
+		wantFrom        *time.Time
+		wantTo          *time.Time
+		wantLimit       int32
+	}{
+		{
+			name:        "default page asks for one extra row and returns twenty",
+			query:       "",
+			store:       &stubStore{},
+			wantCode:    http.StatusOK,
+			wantCount:   20,
+			wantHasMore: true,
+			wantLimit:   21,
+		},
+		{
+			name:            "code, status, and date window reach the store",
+			query:           "?competition=pl&status=finished&from=2026-12-01&to=2026-12-31&limit=5",
+			store:           &stubStore{},
+			wantCode:        http.StatusOK,
+			wantCount:       5,
+			wantHasMore:     true,
+			wantCompetition: "PL",
+			wantStatus:      "finished",
+			wantFrom:        datePtr(2026, 12, 1),
+			wantTo:          datePtr(2027, 1, 1),
+			wantLimit:       6,
+		},
+		{
+			name:        "last page reports no more",
+			query:       "?limit=20&offset=40",
+			store:       &stubStore{matches: []db.ListMatchesRow{sampleMatchRow(1), sampleMatchRow(2)}},
+			wantCode:    http.StatusOK,
+			wantCount:   2,
+			wantHasMore: false,
+			wantLimit:   21,
+		},
+		{
+			name:     "unknown status is rejected",
+			query:    "?status=abandoned",
+			store:    &stubStore{},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "blank competition is rejected",
+			query:    "?competition=%20",
+			store:    &stubStore{},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "zero limit is rejected",
+			query:    "?limit=0",
+			store:    &stubStore{},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "negative offset is rejected",
+			query:    "?offset=-1",
+			store:    &stubStore{},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "offset beyond int32 is rejected instead of wrapping",
+			query:    "?offset=2147483648",
+			store:    &stubStore{},
+			wantCode: http.StatusBadRequest,
+		},
+		{
+			name:     "store failure becomes a server error",
+			query:    "",
+			store:    &stubStore{matchesErr: errors.New("boom")},
+			wantCode: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			router := NewRouter(NewHandler(tc.store))
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/matches"+tc.query, nil)
+			rec := httptest.NewRecorder()
+
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status code = %d, want %d (body: %s)", rec.Code, tc.wantCode, rec.Body.String())
+			}
+			if tc.wantCode != http.StatusOK {
+				return
+			}
+
+			var body api.MatchListResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("unmarshal response: %v", err)
+			}
+
+			if len(body.Matches) != tc.wantCount {
+				t.Errorf("len(matches) = %d, want %d", len(body.Matches), tc.wantCount)
+			}
+			if body.HasMore != tc.wantHasMore {
+				t.Errorf("hasMore = %v, want %v", body.HasMore, tc.wantHasMore)
+			}
+			if tc.wantHasMore {
+				if body.NextOffset == nil {
+					t.Fatalf("nextOffset = nil, want a value")
+				}
+				if tc.query == "" && *body.NextOffset != 20 {
+					t.Errorf("nextOffset = %d, want 20", *body.NextOffset)
+				}
+			}
+
+			if tc.store.matchArg.PageLimit != tc.wantLimit {
+				t.Errorf("pageLimit = %d, want %d", tc.store.matchArg.PageLimit, tc.wantLimit)
+			}
+			if tc.wantCompetition != "" && tc.store.matchArg.Competition.String != tc.wantCompetition {
+				t.Errorf("competition = %q, want %q", tc.store.matchArg.Competition.String, tc.wantCompetition)
+			}
+			if tc.wantStatus != "" && tc.store.matchArg.Status.String != tc.wantStatus {
+				t.Errorf("status = %q, want %q", tc.store.matchArg.Status.String, tc.wantStatus)
+			}
+			if tc.wantFrom != nil && !tc.store.matchArg.FromKickoff.Time.Equal(*tc.wantFrom) {
+				t.Errorf("from = %s, want %s", tc.store.matchArg.FromKickoff.Time, *tc.wantFrom)
+			}
+			if tc.wantTo != nil && !tc.store.matchArg.ToKickoff.Time.Equal(*tc.wantTo) {
+				t.Errorf("to = %s, want %s", tc.store.matchArg.ToKickoff.Time, *tc.wantTo)
+			}
+
+			if len(body.Matches) > 0 {
+				first := body.Matches[0]
+				if first.Competition.Code == "" || first.HomeTeam.Name == "" || first.AwayTeam.Name == "" {
+					t.Errorf("match is missing its context: %+v", first)
+				}
+				if first.HomeScore != nil || first.AwayScore != nil {
+					t.Errorf("scores = %v-%v, want nil for a fixture without a result", first.HomeScore, first.AwayScore)
+				}
+			}
+		})
+	}
+}
+
+func TestGetMatch(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		path     string
+		store    *stubStore
+		wantCode int
+		wantID   int64
+	}{
+		{
+			name:     "known ID returns the match with its context",
+			path:     "/api/v1/matches/42",
+			store:    &stubStore{match: sampleGetMatchRow(42)},
+			wantCode: http.StatusOK,
+			wantID:   42,
+		},
+		{
+			name:     "unknown ID is not found",
+			path:     "/api/v1/matches/999",
+			store:    &stubStore{matchErr: pgx.ErrNoRows},
+			wantCode: http.StatusNotFound,
+			wantID:   999,
+		},
+		{
+			name:     "store failure becomes a server error",
+			path:     "/api/v1/matches/1",
+			store:    &stubStore{matchErr: errors.New("boom")},
+			wantCode: http.StatusInternalServerError,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			router := NewRouter(NewHandler(tc.store))
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			rec := httptest.NewRecorder()
+
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantCode {
+				t.Fatalf("status code = %d, want %d (body: %s)", rec.Code, tc.wantCode, rec.Body.String())
+			}
+			if tc.wantCode != http.StatusOK {
+				return
+			}
+
+			var body api.Match
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("unmarshal response: %v", err)
+			}
+			if body.Id != tc.wantID {
+				t.Errorf("id = %d, want %d", body.Id, tc.wantID)
+			}
+			if body.Competition.Code != "PL" || body.HomeTeam.Name != "Liverpool FC" || body.AwayTeam.Name != "Leeds United FC" {
+				t.Errorf("unexpected match context: %+v", body)
+			}
+			if body.Status != api.Scheduled {
+				t.Errorf("status = %q, want %q", body.Status, api.Scheduled)
+			}
+			if tc.store.matchID != tc.wantID {
+				t.Errorf("store was asked for %d, want %d", tc.store.matchID, tc.wantID)
+			}
+		})
+	}
+}
+
+func datePtr(year int, month time.Month, day int) *time.Time {
+	value := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	return &value
 }

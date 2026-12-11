@@ -123,6 +123,111 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/competitions:
+    get:
+      operationId: listCompetitions
+      summary: List the stored competitions, which is the Match Center filter's vocabulary
+      tags:
+        - Matches
+      responses:
+        "200":
+          description: Every stored competition, ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Competition"
+  /api/v1/matches:
+    get:
+      operationId: listMatches
+      summary: List fixtures ordered by kick-off, within an optional date window
+      tags:
+        - Matches
+      parameters:
+        - name: competition
+          in: query
+          description: Restrict to one competition by the provider's code, such as PL.
+          required: false
+          schema:
+            type: string
+            example: PL
+        - name: from
+          in: query
+          description: Earliest kick-off date (inclusive), as a UTC date.
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Latest kick-off date (inclusive), as a UTC date.
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          description: Restrict to one match status.
+          required: false
+          schema:
+            $ref: "#/components/schemas/MatchStatus"
+        - name: limit
+          in: query
+          description: Page size.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of matches to skip.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: A page of matches ordered by kick-off then ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+        "400":
+          description: Invalid paging or filter parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/matches/{id}:
+    get:
+      operationId: getMatch
+      summary: Read one match with its competition and both teams
+      tags:
+        - Matches
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: The match and its context
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+        "404":
+          description: No match with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthResponse:
@@ -212,6 +317,114 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Article"
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+          nullable: true
+    MatchStatus:
+      type: string
+      description: The stored match state. Provider statuses are mapped onto these five.
+      enum:
+        - scheduled
+        - live
+        - finished
+        - postponed
+        - cancelled
+    Competition:
+      type: object
+      additionalProperties: false
+      description: A competition the Match Center filter lists, identified by the provider's code.
+      required:
+        - id
+        - code
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Internal ID, which the API returns and clients may store.
+        code:
+          type: string
+          description: The provider's short code, used as the filter value.
+          example: PL
+        name:
+          type: string
+          example: Premier League
+        emblemUrl:
+          type: string
+          format: uri
+          nullable: true
+    Team:
+      type: object
+      additionalProperties: false
+      description: One side of a fixture.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          example: Liverpool FC
+        shortName:
+          type: string
+          nullable: true
+          example: Liverpool
+        crestUrl:
+          type: string
+          format: uri
+          nullable: true
+        clubColours:
+          type: string
+          nullable: true
+          description: Colours in the provider's words, ready to display.
+          example: Red / White
+    Match:
+      type: object
+      additionalProperties: false
+      description: A fixture between two teams, with its score once one exists.
+      required:
+        - id
+        - kickoffAt
+        - status
+        - competition
+        - homeTeam
+        - awayTeam
+      properties:
+        id:
+          type: integer
+          format: int64
+        kickoffAt:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        competition:
+          $ref: "#/components/schemas/Competition"
+        homeTeam:
+          $ref: "#/components/schemas/Team"
+        awayTeam:
+          $ref: "#/components/schemas/Team"
+        homeScore:
+          type: integer
+          nullable: true
+        awayScore:
+          type: integer
+          nullable: true
+    MatchListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - matches
+        - hasMore
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
         hasMore:
           type: boolean
         nextOffset:

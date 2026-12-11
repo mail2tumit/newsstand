@@ -29,10 +29,45 @@ type Article struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Competition struct {
+	ID         int64              `json:"id"`
+	ProviderID int64              `json:"provider_id"`
+	Code       string             `json:"code"`
+	Name       string             `json:"name"`
+	EmblemUrl  pgtype.Text        `json:"emblem_url"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Match struct {
+	ID            int64              `json:"id"`
+	ProviderID    int64              `json:"provider_id"`
+	CompetitionID int64              `json:"competition_id"`
+	HomeTeamID    int64              `json:"home_team_id"`
+	AwayTeamID    int64              `json:"away_team_id"`
+	KickoffAt     pgtype.Timestamptz `json:"kickoff_at"`
+	Status        string             `json:"status"`
+	HomeScore     pgtype.Int4        `json:"home_score"`
+	AwayScore     pgtype.Int4        `json:"away_score"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Source struct {
 	ID        int64              `json:"id"`
 	Slug      string             `json:"slug"`
 	Name      string             `json:"name"`
 	FeedUrl   string             `json:"feed_url"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Team struct {
+	ID          int64              `json:"id"`
+	ProviderID  int64              `json:"provider_id"`
+	Name        string             `json:"name"`
+	ShortName   pgtype.Text        `json:"short_name"`
+	CrestUrl    pgtype.Text        `json:"crest_url"`
+	ClubColours pgtype.Text        `json:"club_colours"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
