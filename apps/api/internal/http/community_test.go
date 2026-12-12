@@ -23,9 +23,15 @@ import (
 // length auth.SignSession enforces (>= auth.MinSessionSecretBytes).
 var testSessionSecret = []byte("test-secret-for-signing-tests-only")
 
-type fakeGoogle struct{ profile auth.GoogleProfile }
+type fakeGoogle struct {
+	profile auth.GoogleProfile
+	// lastRedirectURI records the redirect_uri the handler sent to the
+	// token exchange, so tests can pin it against the authorize URL.
+	lastRedirectURI string
+}
 
-func (f fakeGoogle) Exchange(_ context.Context, code, _ string) (auth.GoogleProfile, error) {
+func (f *fakeGoogle) Exchange(_ context.Context, code, redirectURI string) (auth.GoogleProfile, error) {
+	f.lastRedirectURI = redirectURI
 	if code == "bad" {
 		return auth.GoogleProfile{}, auth.ErrGoogleExchange
 	}
@@ -46,13 +52,22 @@ func (f fakeTurnstile) Verify(_ context.Context, token string) error {
 
 func communityRouter(t *testing.T, store *stubStore, opts ...Option) *gin.Engine {
 	t.Helper()
+	router, _ := communityRouterWithFake(t, store, opts...)
+	return router
+}
+
+// communityRouterWithFake is communityRouter plus a handle on the fake
+// Google provider, for tests asserting what the handler sent to exchange.
+func communityRouterWithFake(t *testing.T, store *stubStore, opts ...Option) (*gin.Engine, *fakeGoogle) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
+	fake := &fakeGoogle{profile: auth.GoogleProfile{Subject: "g1", Email: "a@example.com", Name: "Ada Fan", AvatarURL: "https://x/a.png"}}
 	base := []Option{
 		WithSessionSecret(testSessionSecret, "client-id"),
-		WithGoogleProvider(fakeGoogle{profile: auth.GoogleProfile{Subject: "g1", Email: "a@example.com", Name: "Ada Fan", AvatarURL: "https://x/a.png"}}),
+		WithGoogleProvider(fake),
 		WithStateFunc(func() string { return "test-state" }),
 	}
-	return NewRouter(NewHandler(store, append(base, opts...)...))
+	return NewRouter(NewHandler(store, append(base, opts...)...)), fake
 }
 
 func seedUser(t *testing.T, store *stubStore, subject, name string) (int64, string) {
@@ -152,6 +167,48 @@ func TestGoogleLoginAndCallback(t *testing.T) {
 	id1, _ := seedUser(t, store, "g1", "Ada Fan")
 	if user.Id != id1 {
 		t.Fatalf("repeat sign-in created %d, want %d", id1, user.Id)
+	}
+}
+
+// TestCustomWebOriginOAuth pins the prod-shaped flow: a custom
+// WEB_ORIGIN (with trailing slash) drives both the authorize
+// redirect_uri and the token-exchange redirect_uri, and the post-login
+// redirect lands on that origin.
+func TestCustomWebOriginOAuth(t *testing.T) {
+	store := &stubStore{}
+	router, fake := communityRouterWithFake(t, store, WithWebOrigin("https://newsstand.example.com/"))
+
+	rec := doReq(router, http.MethodGet, "/api/v1/auth/google/login?returnTo=/articles/hello", "", "")
+	if rec.Code != http.StatusFound {
+		t.Fatalf("login status = %d body %s", rec.Code, rec.Body.String())
+	}
+	wantRedirectURI := "https://newsstand.example.com/api/v1/auth/google/callback"
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "redirect_uri=https%3A%2F%2Fnewsstand.example.com%2Fapi%2Fv1%2Fauth%2Fgoogle%2Fcallback") {
+		t.Fatalf("login redirect_uri not custom origin: %s", loc)
+	}
+	var cookies []*http.Cookie
+	for _, h := range rec.Header().Values("Set-Cookie") {
+		if strings.HasPrefix(h, stateCookieName+"=") || strings.HasPrefix(h, returnCookieName+"=") {
+			r := httptest.NewRecorder()
+			r.Header().Set("Set-Cookie", h)
+			cookies = append(cookies, r.Result().Cookies()...)
+		}
+	}
+	if len(cookies) != 2 {
+		t.Fatalf("expected state+return cookies, got %v", rec.Header().Values("Set-Cookie"))
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/google/callback?code=ok&state=test-state", nil)
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if fake.lastRedirectURI != wantRedirectURI {
+		t.Fatalf("exchange redirect_uri = %q, want %q", fake.lastRedirectURI, wantRedirectURI)
+	}
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://newsstand.example.com/articles/hello" {
+		t.Fatalf("callback = %d loc %q body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 }
 

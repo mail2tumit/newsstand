@@ -56,6 +56,9 @@ type AuthConfig struct {
 	// WebOrigin is the public origin of the web app; the OAuth callback
 	// redirects there (plus the cookie-bound return path) because a
 	// relative redirect would resolve against the API's own origin.
+	// Invariant: browsers reach /api through this origin (the web app's
+	// /api rewrite), which is also where Google's redirect_uri points;
+	// the API's own host/port must never be used for either.
 	WebOrigin string
 }
 
@@ -84,11 +87,14 @@ func LoadAuth() AuthConfig {
 func webOrigin() string {
 	raw := strings.TrimSpace(os.Getenv("WEB_ORIGIN"))
 	if raw == "" {
+		if os.Getenv("APP_ENV") == "production" {
+			log.Printf("warning: WEB_ORIGIN unset in production; defaulting to %s (sign-in redirects will point there)", DefaultWebOrigin)
+		}
 		return DefaultWebOrigin
 	}
 	raw = strings.TrimSuffix(raw, "/")
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" || u.User != nil {
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.User != nil {
 		log.Printf("warning: WEB_ORIGIN %q is not a bare http(s) origin; falling back to %s", raw, DefaultWebOrigin)
 		return DefaultWebOrigin
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/tumit/newsstand/apps/api/internal/api"
 	"github.com/tumit/newsstand/apps/api/internal/auth"
+	"github.com/tumit/newsstand/apps/api/internal/config"
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
@@ -148,7 +149,7 @@ func NewHandler(store Store, opts ...Option) *Handler {
 	h := &Handler{
 		db:        store,
 		now:       func() time.Time { return time.Now().UTC() },
-		webOrigin: "http://localhost:3000",
+		webOrigin: config.DefaultWebOrigin,
 	}
 	for _, opt := range opts {
 		opt(h)
