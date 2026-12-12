@@ -21,15 +21,23 @@ export function VariantA({ zones }: { zones: MatchZones }) {
   return (
     <div className="space-y-10">
       {live.length > 0 && (
-        <Section title="Live now" count={live.length}>
-          <div className="rounded-xl border-2 border-red-200 bg-red-50/60 p-3">
+        <section className="space-y-3">
+          <h3 className="flex items-center gap-2 text-base font-bold uppercase tracking-wide text-red-700">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+            </span>
+            Live now
+            <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{live.length}</span>
+          </h3>
+          <div className="rounded-2xl border-2 border-red-300 bg-gradient-to-b from-red-50 to-white p-3 shadow-md">
             <ul className="space-y-3">
               {live.map((m) => (
-                <li key={m.id}><MatchCard match={m} /></li>
+                <li key={m.id} className="overflow-hidden rounded-xl ring-1 ring-red-200"><MatchCard match={m} /></li>
               ))}
             </ul>
           </div>
-        </Section>
+        </section>
       )}
       {upcoming.length > 0 ? (
         <Section title="Up next" count={upcoming.length}>
