@@ -1,7 +1,9 @@
 package config
 
 import (
+	"fmt"
 	"log"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -198,18 +200,60 @@ func LoadAuth() AuthConfig {
 func webOrigin() string {
 	raw := strings.TrimSpace(os.Getenv("WEB_ORIGIN"))
 	if raw == "" {
-		if os.Getenv("APP_ENV") == "production" {
-			log.Printf("warning: WEB_ORIGIN unset in production; defaulting to %s (sign-in redirects will point there)", DefaultWebOrigin)
-		}
 		return DefaultWebOrigin
 	}
 	raw = strings.TrimSuffix(raw, "/")
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.User != nil {
-		log.Printf("warning: WEB_ORIGIN %q is not a bare http(s) origin; falling back to %s", raw, DefaultWebOrigin)
+		// Never echo the raw value: a misconfigured WEB_ORIGIN with embedded
+		// userinfo would leak credentials into logs. Report the class only.
+		log.Printf("warning: WEB_ORIGIN is not a bare http(s) origin; falling back to %s", DefaultWebOrigin)
 		return DefaultWebOrigin
 	}
 	return raw
+}
+
+// ValidateProduction enforces the production fail-fast rules for the API
+// server: in production (APP_ENV=production) WEB_ORIGIN must be a bare
+// HTTPS origin (never the localhost default) and TURNSTILE_SECRET_KEY must
+// be set. Outside production it always returns nil, preserving today's
+// local-development defaults and warnings. The server boot path must call
+// this immediately after LoadAuth and refuse to start on error; the worker
+// never loads auth config and is unaffected. Google credentials are
+// deliberately not required here: absent Google config degrades sign-in to
+// a loud 503 rather than crashing reads.
+func (c AuthConfig) ValidateProduction() error {
+	if os.Getenv("APP_ENV") != "production" {
+		return nil
+	}
+	// Validate the raw env value, not c.WebOrigin: webOrigin() substitutes
+	// the localhost default on invalid input, which misnames the failure
+	// (and, via errors below, must never echo the operator-supplied value
+	// — embedded userinfo would leak credentials into logs).
+	raw := strings.TrimSuffix(strings.TrimSpace(os.Getenv("WEB_ORIGIN")), "/")
+	if raw == "" {
+		return fmt.Errorf("WEB_ORIGIN must be set to a bare HTTPS origin in production")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return fmt.Errorf("WEB_ORIGIN must be a bare HTTPS origin in production")
+	}
+	// Trim a single trailing dot ("localhost.") before the loopback checks.
+	// Exotic loopback forms (e.g. shorthand IPs like 127.1) are left to the
+	// operator: they are self-inflicted misconfiguration, not a bypass of
+	// the default posture.
+	host := strings.TrimSuffix(u.Hostname(), ".")
+	lowerHost := strings.ToLower(host)
+	if lowerHost == "localhost" || strings.HasSuffix(lowerHost, ".localhost") {
+		return fmt.Errorf("WEB_ORIGIN must not point at localhost in production")
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return fmt.Errorf("WEB_ORIGIN must not point at localhost in production")
+	}
+	if strings.TrimSpace(c.TurnstileSecret) == "" {
+		return fmt.Errorf("TURNSTILE_SECRET_KEY must be set in production")
+	}
+	return nil
 }
 
 // GoogleConfigured reports whether sign-in can run at all.

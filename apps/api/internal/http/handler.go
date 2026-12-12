@@ -164,9 +164,11 @@ func (h *Handler) googleConfigured() bool {
 }
 
 // NewRouter builds the Gin engine and registers OpenAPI routes.
+// cacheControlMiddleware runs inside Recovery so even a recovered panic
+// response is stamped private, no-store through the wrapped writer.
 func NewRouter(handler api.ServerInterface) *gin.Engine {
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
+	r.Use(gin.Logger(), gin.Recovery(), cacheControlMiddleware())
 	api.RegisterHandlers(r, handler)
 	return r
 }
