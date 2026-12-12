@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MatchCard } from "@/components/match-card";
 import type { Match, MatchPage } from "@/lib/api/client";
 import { MATCH_PAGE_SIZE } from "@/lib/api/client";
+import { groupMatches } from "@/lib/matches";
 
 interface MatchListProps {
   initialMatches: Match[];
@@ -68,15 +69,56 @@ export function MatchList({
     }
   }
 
+  // Zones regroup on every render, so pages appended by "load more" land
+  // in their zone instead of trailing a flat chronological list.
+  const zones = groupMatches(matches, new Date());
+
   return (
-    <div className="space-y-6">
-      <ul className="space-y-3">
-        {matches.map((match) => (
-          <li key={match.id}>
-            <MatchCard match={match} />
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-10">
+      {zones.live.length > 0 && (
+        <section className="space-y-3" aria-label="Live matches">
+          <h3 className="flex items-center gap-2 text-base font-bold uppercase tracking-wide text-red-700">
+            <span className="relative flex h-2.5 w-2.5" aria-hidden>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+            </span>
+            Live now
+            <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+              {zones.live.length}
+            </span>
+          </h3>
+          <div className="rounded-2xl border-2 border-red-300 bg-gradient-to-b from-red-50 to-white p-3 shadow-md">
+            <ul className="space-y-3">
+              {zones.live.map((match) => (
+                <li key={match.id} className="overflow-hidden rounded-xl ring-1 ring-red-200">
+                  <MatchCard match={match} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {zones.upcoming.length > 0 && (
+        <ZoneSection title="Up next" matches={zones.upcoming} />
+      )}
+
+      {zones.finished.length > 0 && (
+        <ZoneSection title="Just finished" matches={zones.finished} />
+      )}
+
+      {zones.other.length > 0 && (
+        <ZoneSection title="Postponed or awaiting update" matches={zones.other} muted />
+      )}
+
+      {zones.live.length === 0 &&
+        zones.upcoming.length === 0 &&
+        zones.finished.length === 0 &&
+        zones.other.length === 0 && (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+            No live, upcoming or just-finished matches in the loaded fixtures.
+          </p>
+        )}
 
       {error ? (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
@@ -101,5 +143,33 @@ export function MatchList({
         </p>
       )}
     </div>
+  );
+}
+
+function ZoneSection({
+  title,
+  matches,
+  muted = false,
+}: {
+  title: string;
+  matches: Match[];
+  muted?: boolean;
+}) {
+  return (
+    <section className="space-y-3" aria-label={title}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        {title}
+        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
+          {matches.length}
+        </span>
+      </h3>
+      <ul className={`space-y-3 ${muted ? "opacity-75" : ""}`}>
+        {matches.map((match) => (
+          <li key={match.id}>
+            <MatchCard match={match} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
