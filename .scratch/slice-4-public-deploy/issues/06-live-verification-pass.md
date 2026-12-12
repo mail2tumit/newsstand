@@ -10,7 +10,7 @@
 - [x] Public GET responses (articles, matches, competitions, teams) show the ticket-02 cache headers via the public URLs; thread/auth/write responses show no public caching, and no authenticated response is served to a second, signed-out request from cache.
 - [x] A community write without a valid Turnstile token is rejected in production and stores nothing; the same write with the widget token succeeds and appears in the thread.
 - [x] Worker logs/DB show RSS ingestion and match sync both completing on their intervals in production.
-- [x] Rollback is rehearsed: redeploying the previous API artifact (and web deployment if applicable) restores the prior version, with the exact platform steps recorded. (Render Deploys → previous deploy → Redeploy, then Manual Deploy latest commit to restore; web pattern identical via Vercel Promote — steps in README runbook.)
+- [x] Rollback rehearsed for the API (Render): redeploying the previous API artifact restores the prior version, with exact platform steps recorded; web (Vercel) rollback steps are documented in the README runbook but NOT rehearsed. (Render Deploys → previous deploy → Redeploy, then Manual Deploy latest commit to restore; web pattern identical via Vercel Promote — steps in README runbook, not exercised.)
 - [x] Cold-start behavior is observed and recorded (first request after idle on the free tier) so the accepted trade-off is evidenced, not assumed. (Measured 0.88s first-after-15min-idle vs 0.07s warm — no deep sleep observed in that window, likely kept awake by live web traffic; see Comments.)
 - [x] All evidence (commands, key outputs, timestamps) is pasted into the ticket comments; any failure found is fixed or split into a follow-up ticket blocked by this one.
 

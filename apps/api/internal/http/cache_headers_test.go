@@ -217,6 +217,60 @@ func TestCacheControlAuthHealthAndWritesArePrivate(t *testing.T) {
 	})
 }
 
+// cacheTestEngine mirrors NewRouter's middleware order (Recovery outside
+// cacheControlMiddleware) for handlers the real router does not register:
+// a public route that sets a cookie, and a panicking handler.
+func cacheTestEngine() *gin.Engine {
+	r := gin.New()
+	r.Use(gin.Recovery(), cacheControlMiddleware())
+	return r
+}
+
+func TestCacheControlSetCookieOnPublicRouteIsPrivate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("no cookie stays public", func(t *testing.T) {
+		r := cacheTestEngine()
+		r.GET("/api/v1/articles", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{}) })
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/articles", nil)
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body %s", rec.Code, rec.Body.String())
+		}
+		assertCacheControl(t, rec, publicCacheControl)
+	})
+
+	t.Run("set-cookie forces private", func(t *testing.T) {
+		r := cacheTestEngine()
+		r.GET("/api/v1/articles", func(c *gin.Context) {
+			c.SetCookie("session", "x", 3600, "/", "", false, true)
+			c.JSON(http.StatusOK, gin.H{})
+		})
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/articles", nil)
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body %s", rec.Code, rec.Body.String())
+		}
+		assertSetCookiePrivate(t, rec)
+	})
+}
+
+func TestCacheControlPanicRecoveryIsPrivate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := cacheTestEngine()
+	r.GET("/api/v1/articles", func(c *gin.Context) { panic("boom") })
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/articles", nil)
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d body %s", rec.Code, rec.Body.String())
+	}
+	assertCacheControl(t, rec, privateCacheControl)
+}
+
 func TestCacheControlErrorsAreNeverPublic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

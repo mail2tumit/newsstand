@@ -43,7 +43,7 @@ flowchart LR
     B["Browser"] -->|single origin| W["Web origin (Next.js, Vercel)<br/>https://newsstandup.vercel.app"]
     W -->|Next.js /api rewrite<br/>API_INTERNAL_URL| API["API + worker container (Render)<br/>server + worker, supervised<br/>https://newsstand-api.onrender.com"]
     API -->|"DATABASE_URL"| DB[("Neon Postgres (free tier)")]
-    WKR["Worker jobs: RSS ingestion<br/>+ football-data match sync"] --> DB
+    WKR["Worker jobs (same Render container): RSS<br/>ingestion + football-data match sync"] --> DB
     API -->|"turnstile verify"| TS["Cloudflare Turnstile"]
     API -->|"Google token exchange"| G["Google OAuth"]
     WKR2["Public feeds / football-data.org"] --> WKR
@@ -87,7 +87,7 @@ gitignored `mise.local.toml` under `[env]` — see `.env.example`. Without
 them, sign-in reports unavailable, Turnstile verification is skipped with a
 boot warning, and match sync logs as disabled, while reads work normally.
 
-From the repo root, in four terminals:
+From the repo root, in three terminals (plus one-off setup commands):
 
 ```sh
 pnpm install            # once, installs web workspace deps
@@ -133,6 +133,7 @@ and production redirect URIs registered.
 | --- | --- | --- |
 | `DATABASE_URL` | Render (API+worker) | Neon connection string |
 | `APP_ENV` | Render | `production`: Secure cookies, fail-fast checks |
+| `COOKIE_SECURE` | Render (optional) | **Must stay unset in production** — `false` forces Secure cookies OFF; the safe default is Secure via `APP_ENV=production` |
 | `WEB_ORIGIN` | Render | Exact public web origin, e.g. `https://newsstandup.vercel.app` |
 | `GOOGLE_CLIENT_ID` | Render | API server only |
 | `GOOGLE_CLIENT_SECRET` | Render | API server only, secret |
@@ -140,7 +141,9 @@ and production redirect URIs registered.
 | `TURNSTILE_SECRET_KEY` | Render | API server only, secret |
 | `FOOTBALL_DATA_API_TOKEN` | Render | Worker only, secret, 32 chars |
 | `API_INTERNAL_URL` | Vercel | Public API base URL for the server-side `/api` rewrite |
+| `NEXT_PUBLIC_SITE_URL` | Vercel | `https://newsstandup.vercel.app`; **should be set in production** — unset defaults the metadata base to `http://localhost:3000` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel | Public by design; the only browser-visible key |
+| `SERVER_BIN` / `WORKER_BIN` / `SUPERVISOR_GRACE` | Container-internal | Supervisor test seams only; unset in production (image defaults apply) |
 
 The worker loads no auth secrets; the web app holds no secrets beyond the
 public site key. `PORT` is injected by Render (the server also honors
@@ -175,7 +178,8 @@ public site key. `PORT` is injected by Render (the server also honors
   previous image tolerates newer additive schema.
 - **Web:** Vercel → deployments → promote/redeploy the previous
   production deployment. Sessions are cookies signed by the API, so
-  rolling the web tier does not disturb sign-ins.
+  rolling the web tier does not disturb sign-ins. (Documented but not
+  rehearsed — only the Render/API rollback was rehearsed; see ticket 06.)
 
 ### Cost
 
@@ -196,7 +200,10 @@ the upgrade path and need no code change — only platform/config movement.
 ### Cold starts (accepted trade-off)
 
 Render's free web service spins down after ~15 minutes idle and takes
-~a minute to wake. While asleep, RSS ingestion and match sync pause, and
+~a minute to wake (figures from Render's docs; measured 2026-12-12:
+first request after 15 min idle 0.88s vs 0.07s warm — deep spin-down
+was not observed in that window, likely kept awake by live web traffic).
+While asleep, RSS ingestion and match sync pause, and
 the first request — including an OAuth callback — waits for the wake;
 ingestion catches up on the next poll after waking. This is accepted at
 $0/month: correctness is unaffected (a Turnstile-gated write simply waits
