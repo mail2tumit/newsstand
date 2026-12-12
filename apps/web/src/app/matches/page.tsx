@@ -5,12 +5,7 @@ import { CompetitionFilter } from "@/components/competition-filter";
 import { MatchList } from "@/components/match-list";
 import { listCompetitions, listMatches } from "@/lib/api/client";
 import { parseOffset } from "@/lib/articles";
-import {
-  MATCH_DAYS_AHEAD,
-  MATCH_DAYS_BACK,
-  currentMatchWindow,
-  parseCompetition,
-} from "@/lib/matches";
+import { currentMatchWindow, parseCompetition } from "@/lib/matches";
 
 export const revalidate = 60;
 
@@ -68,9 +63,8 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
           Fixtures and results
         </h1>
         <p className="max-w-2xl text-slate-600">
-          Results from the last {MATCH_DAYS_BACK} days, followed by every fixture in the next{" "}
-          {MATCH_DAYS_AHEAD} days, ordered by kick-off. Filter by competition, then open a match
-          for its details.
+          Live matches first, then the next fixtures, and results from the last 24 hours.
+          Filter by competition, then open a match for its details.
         </p>
       </header>
 
@@ -82,7 +76,7 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
             id="match-list-heading"
             className="text-sm font-semibold uppercase tracking-wide text-slate-500"
           >
-            {competition ? "Filtered matches" : "Recent and upcoming"}
+            {competition ? "Filtered matches" : "Live, up next and just finished"}
           </h2>
           <p className="text-xs text-slate-500">
             {from} to {to} (UTC)
