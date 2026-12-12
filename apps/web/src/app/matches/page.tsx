@@ -3,6 +3,12 @@ import Link from "next/link";
 
 import { CompetitionFilter } from "@/components/competition-filter";
 import { MatchList } from "@/components/match-list";
+import { PrototypeSwitcher } from "@/components/prototype/PrototypeSwitcher";
+import { VariantA } from "@/components/prototype/VariantA";
+import { VariantB } from "@/components/prototype/VariantB";
+import { VariantC } from "@/components/prototype/VariantC";
+import type { Match } from "@/lib/api/client";
+import { groupMatches } from "@/lib/prototype-match-zones";
 import { listCompetitions, listMatches } from "@/lib/api/client";
 import { parseOffset } from "@/lib/articles";
 import {
@@ -17,7 +23,21 @@ export const revalidate = 60;
 interface MatchesSearchParams {
   competition?: string | string[];
   offset?: string | string[];
+  variant?: string | string[];
 }
+
+interface MatchesPrototypeVariant {
+  key: string;
+  label: string;
+}
+
+// PROTOTYPE (throwaway): zone-layout variants for the Match Center,
+// switchable via ?variant= in development builds only.
+const PROTOTYPE_VARIANTS: MatchesPrototypeVariant[] = [
+  { key: "A", label: "Three zones" },
+  { key: "B", label: "Spotlight hero" },
+  { key: "C", label: "One timeline" },
+];
 
 interface MatchesPageProps {
   searchParams: Promise<MatchesSearchParams>;
@@ -50,6 +70,13 @@ export async function generateMetadata({
 export default async function MatchesPage({ searchParams }: MatchesPageProps) {
   const params = await searchParams;
   const competition = parseCompetition(params.competition);
+  const variantParam = Array.isArray(params.variant) ? params.variant[0] : params.variant;
+  const prototypeVariant =
+    process.env.NODE_ENV !== "production" &&
+    variantParam &&
+    PROTOTYPE_VARIANTS.some((v) => v.key === variantParam)
+      ? variantParam
+      : null;
   const offset = parseOffset(params.offset);
   const { from, to } = currentMatchWindow();
 
@@ -89,7 +116,9 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
           </p>
         </div>
 
-        {page.matches.length === 0 ? (
+        {prototypeVariant ? (
+          <PrototypeVariantContent variant={prototypeVariant} matches={page.matches} />
+        ) : page.matches.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
             <p className="font-medium text-slate-800">No matches in this window.</p>
             <p className="mt-1 text-sm text-slate-600">
@@ -114,5 +143,20 @@ export default async function MatchesPage({ searchParams }: MatchesPageProps) {
         )}
       </section>
     </main>
+  );
+}
+
+// PROTOTYPE (throwaway): renders one zone-layout variant plus the floating
+// switcher. Development builds only; ?variant= is ignored in production.
+function PrototypeVariantContent({ variant, matches }: { variant: string; matches: Match[] }) {
+  const now = new Date();
+  const zones = groupMatches(matches, now);
+  return (
+    <>
+      {variant === "A" && <VariantA zones={zones} />}
+      {variant === "B" && <VariantB zones={zones} />}
+      {variant === "C" && <VariantC zones={zones} nowIso={now.toISOString()} />}
+      <PrototypeSwitcher variants={PROTOTYPE_VARIANTS} current={variant} />
+    </>
   );
 }
