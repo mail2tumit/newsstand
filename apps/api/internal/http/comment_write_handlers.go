@@ -78,17 +78,6 @@ func (h *Handler) DeleteComment(c *gin.Context, id int64) {
 	c.Status(http.StatusNoContent)
 }
 
-func (h *Handler) bindReactionToken(c *gin.Context) (*string, bool) {
-	if c.Request.ContentLength == 0 {
-		return nil, true
-	}
-	var req api.ReactionRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		return nil, true
-	}
-	return req.TurnstileToken, true
-}
-
 func (h *Handler) reactionState(c *gin.Context, target commentTarget, userID int64) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
 	defer cancel()
@@ -110,14 +99,7 @@ func (h *Handler) setReaction(c *gin.Context, target commentTarget, set bool) {
 	if !ok {
 		return
 	}
-	// Only setting an upvote is Turnstile-gated; withdrawing is a delete,
-	// which ticket 04 leaves ungated. Both directions stay rate-limited.
-	if set {
-		token, _ := h.bindReactionToken(c)
-		if !h.gateWrite(c, h.reactionLimiter, token) {
-			return
-		}
-	} else if !h.gateRateLimit(c, h.reactionLimiter) {
+	if !h.gateRateLimit(c, h.reactionLimiter) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)

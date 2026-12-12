@@ -111,7 +111,7 @@ func (h *Handler) createComment(c *gin.Context, target commentTarget) {
 	if !ok {
 		return
 	}
-	if !h.gateWrite(c, h.commentLimiter, req.TurnstileToken) {
+	if !h.gateRateLimit(c, h.commentLimiter) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)

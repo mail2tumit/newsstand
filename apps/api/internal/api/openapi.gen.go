@@ -164,9 +164,6 @@ type CreateCommentRequest struct {
 
 	// ParentId Top-level comment to reply to; omit for a top-level comment.
 	ParentId *int64 `json:"parentId"`
-
-	// TurnstileToken Turnstile token, required when bot verification is configured.
-	TurnstileToken *string `json:"turnstileToken"`
 }
 
 // CurrentUser The signed-in user, as the who-am-I read reports it.
@@ -233,11 +230,8 @@ type MatchListResponse struct {
 // MatchStatus The stored match state. Provider statuses are mapped onto these five.
 type MatchStatus string
 
-// ReactionRequest defines model for ReactionRequest.
-type ReactionRequest struct {
-	// TurnstileToken Turnstile token, required when bot verification is configured.
-	TurnstileToken *string `json:"turnstileToken"`
-}
+// ReactionRequest Empty body; kept for forward compatibility.
+type ReactionRequest = map[string]any
 
 // ReactionState defines model for ReactionState.
 type ReactionState struct {

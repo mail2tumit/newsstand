@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/tumit/newsstand/apps/api/internal/api"
-	"github.com/tumit/newsstand/apps/api/internal/auth"
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
 )
@@ -146,37 +145,6 @@ func (h *Handler) gateRateLimit(c *gin.Context, limiter *ratelimit.Limiter) bool
 		return false
 	}
 	return true
-}
-
-// gateTurnstile verifies the bot-defense token when a verifier is
-// configured; a nil verifier (local development) skips the check.
-func (h *Handler) gateTurnstile(c *gin.Context, token *string) bool {
-	if h.turnstile != nil {
-		tok := ""
-		if token != nil {
-			tok = *token
-		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
-		defer cancel()
-		err := h.turnstile.Verify(ctx, tok)
-		if errors.Is(err, auth.ErrTurnstileUnavailable) {
-			writeError(c, http.StatusBadGateway, "turnstile_unavailable", "bot verification is unavailable; please retry")
-			return false
-		}
-		if err != nil {
-			writeError(c, http.StatusForbidden, "turnstile_failed", "bot verification failed")
-			return false
-		}
-	}
-	return true
-}
-
-// gateWrite applies the per-IP rate limit, then Turnstile, before a write
-// settles. Either failing writes nothing. Creation/set writes use this;
-// deletes — which ticket 04 does not Turnstile-gate — call gateRateLimit
-// alone and stay rate-limited.
-func (h *Handler) gateWrite(c *gin.Context, limiter *ratelimit.Limiter, token *string) bool {
-	return h.gateRateLimit(c, limiter) && h.gateTurnstile(c, token)
 }
 
 func validateCommentBody(c *gin.Context, body string) (string, bool) {

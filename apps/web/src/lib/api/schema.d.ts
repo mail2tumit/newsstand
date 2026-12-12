@@ -481,16 +481,12 @@ export interface components {
              * @description Top-level comment to reply to; omit for a top-level comment.
              */
             parentId?: number | null;
-            /** @description Turnstile token, required when bot verification is configured. */
-            turnstileToken?: string | null;
         };
         UpdateCommentRequest: {
             body: string;
         };
-        ReactionRequest: {
-            /** @description Turnstile token, required when bot verification is configured. */
-            turnstileToken?: string | null;
-        };
+        /** @description Empty body; kept for forward compatibility. */
+        ReactionRequest: Record<string, never>;
         ReactionState: {
             /** Format: int64 */
             count: number;
@@ -975,7 +971,7 @@ export interface operations {
                     "application/json": components["schemas"]["CommunityComment"];
                 };
             };
-            /** @description Invalid body, parent shape, or Turnstile token */
+            /** @description Invalid body or parent shape */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -78,13 +78,11 @@ type Handler struct {
 	db  Store
 	now func() time.Time
 
-	// Auth and bot-defense dependencies, set via options. Zero values mean
-	// the feature is unconfigured: sign-in reports unavailable, Turnstile
-	// checks are skipped, and rate limits are off.
+	// Auth dependencies, set via options. Zero values mean the feature is
+	// unconfigured: sign-in reports unavailable and rate limits are off.
 	sessionSecret  []byte
 	googleClientID string
 	google         auth.GoogleProvider
-	turnstile      auth.TurnstileVerifier
 	secureCookie   bool
 	// webOrigin is the public origin of the web app; the OAuth callback
 	// redirects to webOrigin + return path (see WithWebOrigin).
@@ -109,11 +107,6 @@ func WithSessionSecret(secret []byte, googleClientID string) Option {
 // WithGoogleProvider installs the Google exchange/profile provider.
 func WithGoogleProvider(p auth.GoogleProvider) Option {
 	return func(h *Handler) { h.google = p }
-}
-
-// WithTurnstileVerifier installs bot verification; nil leaves it skipped.
-func WithTurnstileVerifier(v auth.TurnstileVerifier) Option {
-	return func(h *Handler) { h.turnstile = v }
 }
 
 // WithWebOrigin sets the web app origin the OAuth callback redirects to

@@ -50,39 +50,6 @@ func TestHTTPGoogleProviderFailures(t *testing.T) {
 	}
 }
 
-func TestHTTPTurnstileVerifier(t *testing.T) {
-	cases := []struct {
-		body string
-		code int
-		want error
-	}{
-		{`{"success":true}`, http.StatusOK, nil},
-		{`{"success":false}`, http.StatusOK, ErrTurnstileInvalid},
-		{`{"success":true}`, http.StatusInternalServerError, ErrTurnstileUnavailable},
-	}
-	for _, tc := range cases {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := r.ParseForm(); err != nil || r.Form.Get("secret") != "s3cr3t" || r.Form.Get("response") == "" {
-				t.Errorf("form = %v err %v", r.Form, err)
-			}
-			w.WriteHeader(tc.code)
-			w.Write([]byte(tc.body))
-		}))
-		v := &HTTPTurnstileVerifier{Secret: "s3cr3t", HTTPClient: srv.Client(), URL: srv.URL}
-		err := v.Verify(context.Background(), "tok")
-		srv.Close()
-		if tc.want == nil && err != nil {
-			t.Fatalf("want nil, got %v", err)
-		}
-		if tc.want != nil && !errors.Is(err, tc.want) {
-			t.Fatalf("want %v, got %v", tc.want, err)
-		}
-	}
-	if err := (&HTTPTurnstileVerifier{Secret: "x"}).Verify(context.Background(), ""); !errors.Is(err, ErrTurnstileTokenMissing) {
-		t.Fatalf("empty token err = %v", err)
-	}
-}
-
 func TestSessionSignVerifyExpiry(t *testing.T) {
 	secret := []byte("session-secret-for-tests-must-be-long")
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)

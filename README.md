@@ -18,8 +18,8 @@ numbered tickets under `.scratch/` (conventions in
 - **Slice 2 — Match Center** (`.scratch/slice-2-match-center/`): competitions,
   teams, and matches synced from football-data.org into Postgres.
 - **Slice 3 — Community Threads** (`.scratch/slice-3-community-threads/`):
-  Google OAuth sign-in, Comments, Reactions, Favourite Team, Cloudflare
-  Turnstile bot defense, and per-IP rate limiting.
+  Google OAuth sign-in, Comments, Reactions, Favourite Team, and per-IP
+  rate limiting.
 - **Slice 4 — Public Deploy** (`.scratch/slice-4-public-deploy/`): production
   config fail-fast, `Cache-Control` headers, container image, and the live
   deployment described in the runbook below.
@@ -44,7 +44,6 @@ flowchart LR
     W -->|Next.js /api rewrite<br/>API_INTERNAL_URL| API["API + worker container (Render)<br/>server + worker, supervised<br/>https://newsstand-api.onrender.com"]
     API -->|"DATABASE_URL"| DB[("Neon Postgres (free tier)")]
     WKR["Worker jobs (same Render container): RSS<br/>ingestion + football-data match sync"] --> DB
-    API -->|"turnstile verify"| TS["Cloudflare Turnstile"]
     API -->|"Google token exchange"| G["Google OAuth"]
     WKR2["Public feeds / football-data.org"] --> WKR
 ```
@@ -53,12 +52,11 @@ Per-process responsibilities:
 
 - **Web (`apps/web`, Next.js on Vercel):** renders the Feed, Article, and
   Match Center pages; its `/api` rewrite proxies browser API calls to the
-  API; it renders the Turnstile widget on community writes. It holds no
-  secrets beyond the public Turnstile site key.
+  API. It holds no secrets.
 - **API server (`apps/api/cmd/server`):** serves every `/api/v1` endpoint —
   Articles, competitions/teams/matches, Google sign-in and session cookie,
   Comments, Reactions, Favourite Team. Production startup fails fast when
-  `WEB_ORIGIN` is not an HTTPS origin or the Turnstile secret is unset.
+  `WEB_ORIGIN` is not an HTTPS origin.
 - **Worker (`apps/api/cmd/worker`):** polls Source RSS feeds into Articles
   (default every 10m) and syncs matches from football-data.org (default
   every 15m). It deliberately never loads auth secrets.
@@ -66,9 +64,8 @@ Per-process responsibilities:
   Articles, matches, Users, Comments, and Reactions. App containers never
   own the database, so data survives container redeploys.
 - **External providers:** outlet RSS feeds and football-data.org (worker
-  ingestion), Google OAuth (sign-in), Cloudflare Turnstile (bot defense on
-  community writes). Avatars and crests are external URLs; the app has no
-  uploads and no object storage.
+  ingestion), Google OAuth (sign-in). Avatars and crests are external URLs;
+  the app has no uploads and no object storage.
 
 Public, viewer-independent GETs (articles, competitions, teams, matches)
 carry `Cache-Control: public, max-age=60, stale-while-revalidate=60`.
@@ -82,10 +79,10 @@ Prerequisites: [mise](https://mise.jv.sh/) (pins Go, Node, pnpm, `goose`,
 `sqlc`, `oapi-codegen` in `mise.toml`) and Docker (for local Postgres).
 No `.env` file is needed: every variable has the same default in code
 (see `.env.example`, which is a reference checklist, not a file to create).
-Optional local secrets (Google, Turnstile, football-data token) go in a
-gitignored `mise.local.toml` under `[env]` — see `.env.example`. Without
-them, sign-in reports unavailable, Turnstile verification is skipped with a
-boot warning, and match sync logs as disabled, while reads work normally.
+Optional local secrets (Google, football-data token) go in a gitignored
+`mise.local.toml` under `[env]` — see `.env.example`. Without them, sign-in
+reports unavailable and match sync logs as disabled, while reads work
+normally.
 
 From the repo root, in three terminals (plus one-off setup commands):
 
@@ -123,9 +120,8 @@ origin returning the healthz payload. Notes from that run:
 
 Live shape: web on Vercel (root directory `apps/web`), API+worker as one
 Docker image from the repo root on Render's free web service, Postgres on
-Neon (free tier), Cloudflare Turnstile (widget domain
-`newsstandup.vercel.app`), one Google OAuth client with both the localhost
-and production redirect URIs registered.
+Neon (free tier), one Google OAuth client with both the localhost and
+production redirect URIs registered.
 
 ### Environment inventory (names and homes only — never values in the repo)
 
@@ -138,11 +134,9 @@ and production redirect URIs registered.
 | `GOOGLE_CLIENT_ID` | Render | API server only |
 | `GOOGLE_CLIENT_SECRET` | Render | API server only, secret |
 | `SESSION_SECRET` | Render | API server only, secret, ≥ 32 chars |
-| `TURNSTILE_SECRET_KEY` | Render | API server only, secret |
 | `FOOTBALL_DATA_API_TOKEN` | Render | Worker only, secret, 32 chars |
 | `API_INTERNAL_URL` | Vercel | Public API base URL for the server-side `/api` rewrite |
 | `NEXT_PUBLIC_SITE_URL` | Vercel | `https://newsstandup.vercel.app`; **should be set in production** — unset defaults the metadata base to `http://localhost:3000` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Vercel | Public by design; the only browser-visible key |
 | `SERVER_BIN` / `WORKER_BIN` / `SUPERVISOR_GRACE` | Container-internal | Supervisor test seams only; unset in production (image defaults apply) |
 
 The worker loads no auth secrets; the web app holds no secrets beyond the
@@ -168,8 +162,8 @@ public site key. `PORT` is injected by Render (the server also honors
 4. **Verify through public URLs:** `GET /api/v1/healthz` on the Render URL
    returns ok/database-up; the site loads the Feed and Match Center over
    HTTPS; a Google sign-in round trip lands back on the originating page;
-   one Turnstile-gated comment posts; Render logs show the RSS cycle and
-   match sync completing.
+   one comment posts; Render logs show the RSS cycle and match sync
+   completing.
 
 ### Rollback
 
@@ -188,7 +182,7 @@ public site key. `PORT` is injected by Render (the server also honors
 | Vercel (web) | Hobby | $0 |
 | Render (API+worker container) | Free web service | $0 |
 | Neon (Postgres) | Free | $0 |
-| Cloudflare (DNS + Turnstile) | Free | $0 |
+| Cloudflare (DNS) | Free | $0 |
 | Google OAuth | — | $0 |
 | **Total** | | **$0/month** |
 
@@ -206,9 +200,9 @@ was not observed in that window, likely kept awake by live web traffic).
 While asleep, RSS ingestion and match sync pause, and
 the first request — including an OAuth callback — waits for the wake;
 ingestion catches up on the next poll after waking. This is accepted at
-$0/month: correctness is unaffected (a Turnstile-gated write simply waits
-for the container, then succeeds or is rejected as usual), only latency
-and data freshness suffer. If it ever matters, move the service to a paid
+$0/month: correctness is unaffected (a community write simply waits for
+the container, then succeeds or is rejected as usual), only latency and
+data freshness suffer. If it ever matters, move the service to a paid
 always-on tier; nothing else changes.
 
 ## Trade-offs

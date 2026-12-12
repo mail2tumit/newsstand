@@ -56,11 +56,6 @@ func main() {
 	} else {
 		log.Println("warning: Google sign-in not configured (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET/SESSION_SECRET); login will report unavailable")
 	}
-	if authCfg.TurnstileSecret != "" {
-		opts = append(opts, httpapi.WithTurnstileVerifier(&auth.HTTPTurnstileVerifier{Secret: authCfg.TurnstileSecret}))
-	} else {
-		log.Println("warning: TURNSTILE_SECRET_KEY unset; bot verification skipped (local development only)")
-	}
 	router := httpapi.NewRouter(httpapi.NewHandler(queries, opts...))
 
 	srv := &http.Server{
