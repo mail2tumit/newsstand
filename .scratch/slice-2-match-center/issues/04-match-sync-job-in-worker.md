@@ -10,19 +10,21 @@ Tests use fixture JSON and a recording store to assert the upserts requested, th
 
 **Blocked by:** 01 (schema and read API), 03 (provider client).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The sync entry point takes a context, a provider interface, and a store interface, and performs competitions then matches in one run.
-- [ ] Competitions, teams, and matches are upserted by provider ID; repeated runs update in place and never duplicate rows.
-- [ ] Rows absent from a provider response are left intact rather than deleted.
-- [ ] A failing competition fetch is logged and skipped while the remaining competitions still sync.
-- [ ] A run with every request failing is reported as failed without panicking.
-- [ ] The job runs on its own interval alongside RSS ingestion, and one job's failure does not stop the other.
-- [ ] An unset `FOOTBALL_DATA_API_TOKEN` disables the match job with a clear log line while RSS ingestion continues.
-- [ ] Shutdown remains bounded and both jobs return promptly on cancellation.
-- [ ] Worker-only configuration carries the token, interval, configured competition codes (at most eight, with the cap stated where they are documented), and the match date window; `.env.example` holds the non-secret defaults.
-- [ ] Provider statuses map to the stored five-value enum per the spec's mapping, and a test covers a status the enum does not name directly.
-- [ ] Tests use fixtures and a recording store to cover the upserts requested, per-competition isolation, the request count per run, the disabled-without-token path, and cancellation.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass.
+- [x] The sync entry point takes a context, a provider interface, and a store interface, and performs competitions then matches in one run.
+- [x] Competitions, teams, and matches are upserted by provider ID; repeated runs update in place and never duplicate rows.
+- [x] Rows absent from a provider response are left intact rather than deleted.
+- [x] A failing competition fetch is logged and skipped while the remaining competitions still sync.
+- [x] A run with every request failing is reported as failed without panicking.
+- [x] The job runs on its own interval alongside RSS ingestion, and one job's failure does not stop the other.
+- [x] An unset `FOOTBALL_DATA_API_TOKEN` disables the match job with a clear log line while RSS ingestion continues.
+- [x] Shutdown remains bounded and both jobs return promptly on cancellation.
+- [x] Worker-only configuration carries the token, interval, configured competition codes (at most eight, with the cap stated where they are documented), and the match date window; `.env.example` holds the non-secret defaults.
+- [x] Provider statuses map to the stored five-value enum per the spec's mapping, and a test covers a status the enum does not name directly.
+- [x] Tests use fixtures and a recording store to cover the upserts requested, per-competition isolation, the request count per run, the disabled-without-token path, and cancellation.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass.
 
 ## Comments
+
+Implemented match sync job in worker with independent interval/context, worker-only config (token, interval, codes, date window), disabled-without-token path with clear log line, bounded shutdown, and full test coverage using fixtures and recording store.
