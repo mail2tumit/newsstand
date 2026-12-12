@@ -15,3 +15,6 @@
 - [ ] Go tests, `go vet`, `gofmt`, and the build pass.
 
 ## Comments
+
+- 2026-12-12 first-deploy log analysis (maintainer pasted): service live at https://newsstand-api.onrender.com; first boot RSS cycle failed `relation "sources" does not exist` because migrations had not yet been applied to Neon (image intentionally does not auto-migrate). A later `DATABASE_URL=<neon> mise run db:migrate` appeared to succeed but actually migrated the local DB (mise.local.toml `[env] DATABASE_URL` overrides shell env) — "no migrations, version 6" was the local DB. Direct `goose postgres '<neon-url>' up` applied 00001–00006 to Neon; `/competitions` then returned 200 with `Cache-Control: public, max-age=60, stale-while-revalidate=60`
+- Same log: football-data match sync failed with "Your API token is invalid" — Render `FOOTBALL_DATA_API_TOKEN` value needs correction (prod matches so far come only from the seed migration). Google-unconfigured warning expected until ticket 05; `GIN_MODE=release` optional.
