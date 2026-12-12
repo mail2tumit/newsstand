@@ -434,7 +434,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CommunityComment"
         "400":
-          description: Invalid body, parent shape, or Turnstile token
+          description: Invalid body or parent shape
           content:
             application/json:
               schema:
@@ -1178,10 +1178,6 @@ components:
           format: int64
           nullable: true
           description: Top-level comment to reply to; omit for a top-level comment.
-        turnstileToken:
-          type: string
-          nullable: true
-          description: Turnstile token, required when bot verification is configured.
     UpdateCommentRequest:
       type: object
       additionalProperties: false
@@ -1195,11 +1191,7 @@ components:
     ReactionRequest:
       type: object
       additionalProperties: false
-      properties:
-        turnstileToken:
-          type: string
-          nullable: true
-          description: Turnstile token, required when bot verification is configured.
+      description: Empty body; kept for forward compatibility.
     ReactionState:
       type: object
       additionalProperties: false

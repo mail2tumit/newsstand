@@ -157,14 +157,13 @@ func matchSyncDay(name string, def int) int {
 // WEB_ORIGIN is unset: the local Next.js dev server.
 const DefaultWebOrigin = "http://localhost:3000"
 
-// AuthConfig holds server-only settings for sign-in and bot defense.
+// AuthConfig holds server-only settings for sign-in.
 // It is loaded only by the API server process (see LoadAuth), never by the
 // worker, so secrets cannot leak into a process that does not need them.
 type AuthConfig struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	SessionSecret      string
-	TurnstileSecret    string
 	SecureCookie       bool
 	// WebOrigin is the public origin of the web app; the OAuth callback
 	// redirects there (plus the cookie-bound return path) because a
@@ -189,7 +188,6 @@ func LoadAuth() AuthConfig {
 		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 		SessionSecret:      os.Getenv("SESSION_SECRET"),
-		TurnstileSecret:    os.Getenv("TURNSTILE_SECRET_KEY"),
 		SecureCookie:       secure,
 		WebOrigin:          webOrigin(),
 	}
@@ -215,8 +213,7 @@ func webOrigin() string {
 
 // ValidateProduction enforces the production fail-fast rules for the API
 // server: in production (APP_ENV=production) WEB_ORIGIN must be a bare
-// HTTPS origin (never the localhost default) and TURNSTILE_SECRET_KEY must
-// be set. Outside production it always returns nil, preserving today's
+// HTTPS origin (never the localhost default). Outside production it always returns nil, preserving today's
 // local-development defaults and warnings. The server boot path must call
 // this immediately after LoadAuth and refuse to start on error; the worker
 // never loads auth config and is unaffected. Google credentials are
@@ -249,9 +246,6 @@ func (c AuthConfig) ValidateProduction() error {
 	}
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		return fmt.Errorf("WEB_ORIGIN must not point at localhost in production")
-	}
-	if strings.TrimSpace(c.TurnstileSecret) == "" {
-		return fmt.Errorf("TURNSTILE_SECRET_KEY must be set in production")
 	}
 	return nil
 }

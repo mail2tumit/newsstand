@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import {
   createComment,
@@ -11,7 +11,6 @@ import {
 } from "@/lib/api/community";
 import { insertComment, optimisticComment, threadQueryKey } from "./community-types";
 import { MutationError, isExpiredSession } from "./mutation-error";
-import { TurnstileWidget, turnstileEnabled, type TurnstileHandle } from "./turnstile-widget";
 import { CURRENT_USER_QUERY_KEY } from "./use-current-user";
 
 let tempIdCounter = 0;
@@ -19,7 +18,6 @@ let tempIdCounter = 0;
 interface CreateVariables {
   body: string;
   parentId: number | null;
-  turnstileToken: string | null;
   author: CurrentUser;
 }
 
@@ -32,8 +30,8 @@ export function useCreateComment(target: CommunityTarget) {
   const key = threadQueryKey(target);
 
   return useMutation({
-    mutationFn: ({ body, parentId, turnstileToken }: CreateVariables) =>
-      createComment(target, { body, parentId, turnstileToken }),
+    mutationFn: ({ body, parentId }: CreateVariables) =>
+      createComment(target, { body, parentId }),
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<CommentThreadResponse>(key);
@@ -74,7 +72,7 @@ interface CommentComposerProps {
   onCancel?: () => void;
 }
 
-/** A Turnstile-gated composer; typed text survives a rejected post. */
+/** A comment composer; typed text survives a rejected post. */
 export function CommentComposer({
   target,
   author,
@@ -86,11 +84,8 @@ export function CommentComposer({
   onCancel,
 }: CommentComposerProps) {
   const [body, setBody] = useState("");
-  const [token, setToken] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const widgetRef = useRef<TurnstileHandle>(null);
   const create = useCreateComment(target);
-  const needsToken = turnstileEnabled();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -99,22 +94,16 @@ export function CommentComposer({
       setLocalError("Write something first.");
       return;
     }
-    if (needsToken && !token) {
-      setLocalError("Please complete the bot check, then post again.");
-      return;
-    }
     setLocalError(null);
     create.mutate(
-      { body: trimmed, parentId, turnstileToken: token, author },
+      { body: trimmed, parentId, author },
       {
         onSuccess: () => {
           setBody("");
-          widgetRef.current?.reset();
           onPosted?.();
         },
         onError: () => {
           // Keep `body` untouched so none of the reader's text is lost.
-          widgetRef.current?.reset();
         },
       },
     );
@@ -133,7 +122,6 @@ export function CommentComposer({
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-800"
         />
       </label>
-      <TurnstileWidget ref={widgetRef} onTokenChange={setToken} />
       {localError ? (
         <p role="alert" className="text-sm text-red-700">{localError}</p>
       ) : (

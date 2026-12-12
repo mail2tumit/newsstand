@@ -1,7 +1,7 @@
 // Package auth provides the session token and the external-client seams
-// (Google profile exchange, Turnstile verification) the HTTP layer depends
-// on. Tokens are signed JWTs (HS256) implemented with the standard library
-// so the slice adds no dependency for one signing format.
+// (Google profile exchange) the HTTP layer depends on. Tokens are signed
+// JWTs (HS256) implemented with the standard library so the slice adds no
+// dependency for one signing format.
 package auth
 
 import (

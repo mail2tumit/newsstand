@@ -38,18 +38,6 @@ func (f *fakeGoogle) Exchange(_ context.Context, code, redirectURI string) (auth
 	return f.profile, nil
 }
 
-type fakeTurnstile struct{ err error }
-
-func (f fakeTurnstile) Verify(_ context.Context, token string) error {
-	if f.err != nil {
-		return f.err
-	}
-	if token == "good" {
-		return nil
-	}
-	return auth.ErrTurnstileInvalid
-}
-
 func communityRouter(t *testing.T, store *stubStore, opts ...Option) *gin.Engine {
 	t.Helper()
 	router, _ := communityRouterWithFake(t, store, opts...)
@@ -412,34 +400,13 @@ func TestReactionsAndFavouriteTeam(t *testing.T) {
 	_ = errors.Is
 }
 
-func TestBotDefenseAndRateLimit(t *testing.T) {
+func TestCommentRateLimit(t *testing.T) {
 	store := &stubStore{article: sampleArticleRow("hello")}
 	_, token := seedUser(t, store, "g1", "Ada")
 
-	// Turnstile rejects -> 403 and nothing stored.
-	router := communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{}))
-	rec := doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"spam"}`, token)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("bad turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-	thread := decode[api.CommentThreadResponse](t, doReq(router, http.MethodGet, "/api/v1/articles/hello/comments", "", ""))
-	if len(thread.Comments) != 0 {
-		t.Fatalf("spam stored: %+v", thread)
-	}
-	rec = doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"real","turnstileToken":"good"}`, token)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("good turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-
-	// Verifier unavailable -> 502 fail-closed.
-	router = communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{err: auth.ErrTurnstileUnavailable}))
-	rec = doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"x","turnstileToken":"good"}`, token)
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("unavailable turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-
 	// Rate limit: 2/min comments.
-	router = communityRouter(t, store, WithRateLimiters(ratelimit.New(2, nil), nil))
+	router := communityRouter(t, store, WithRateLimiters(ratelimit.New(2, nil), nil))
+	var rec *httptest.ResponseRecorder
 	for i := 0; i < 2; i++ {
 		rec = doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"one more"}`, token)
 		if rec.Code != http.StatusCreated {
@@ -452,19 +419,17 @@ func TestBotDefenseAndRateLimit(t *testing.T) {
 	}
 }
 
-func TestTurnstileUnconfiguredSkipsVerification(t *testing.T) {
+func TestWritesWithoutBotVerification(t *testing.T) {
 	store := &stubStore{article: sampleArticleRow("hello")}
 	_, token := seedUser(t, store, "g1", "Ada")
-	// No verifier is configured (local-development posture): writes proceed
-	// with no token at all instead of failing closed.
 	router := communityRouter(t, store)
-	rec := doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"no widget here"}`, token)
+	rec := doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"hello"}`, token)
 	if rec.Code != http.StatusCreated {
-		t.Fatalf("comment without verifier = %d body %s", rec.Code, rec.Body.String())
+		t.Fatalf("comment = %d body %s", rec.Code, rec.Body.String())
 	}
 	rec = doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("reaction without verifier = %d body %s", rec.Code, rec.Body.String())
+		t.Fatalf("reaction = %d body %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -504,33 +469,21 @@ func TestReactionRateLimit(t *testing.T) {
 	}
 }
 
-func TestReactionWithdrawSkipsTurnstile(t *testing.T) {
+func TestReactionSetAndWithdraw(t *testing.T) {
 	store := &stubStore{article: sampleArticleRow("hello")}
 	_, token := seedUser(t, store, "g1", "Ada")
-	router := communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{}))
+	router := communityRouter(t, store)
 
-	// Setting an upvote without a token is rejected and stores nothing.
 	rec := doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("set without token = %d body %s", rec.Code, rec.Body.String())
-	}
-	thread := decode[api.CommentThreadResponse](t, doReq(router, http.MethodGet, "/api/v1/articles/hello/comments", "", token))
-	if thread.ReactionCount != 0 {
-		t.Fatalf("rejected set stored a reaction: %+v", thread)
-	}
-
-	// Setting with a good token works.
-	rec = doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{"turnstileToken":"good"}`, token)
 	state := decode[api.ReactionState](t, rec)
 	if rec.Code != http.StatusOK || state.Count != 1 || !state.Upvoted {
-		t.Fatalf("set with token = %d %+v body %s", rec.Code, state, rec.Body.String())
+		t.Fatalf("set = %d %+v body %s", rec.Code, state, rec.Body.String())
 	}
 
-	// Withdrawing needs no token: deletes are not Turnstile-gated.
 	rec = doReq(router, http.MethodDelete, "/api/v1/articles/hello/reaction", `{}`, token)
 	state = decode[api.ReactionState](t, rec)
 	if rec.Code != http.StatusOK || state.Count != 0 || state.Upvoted {
-		t.Fatalf("withdraw without token = %d %+v body %s", rec.Code, state, rec.Body.String())
+		t.Fatalf("withdraw = %d %+v body %s", rec.Code, state, rec.Body.String())
 	}
 }
 

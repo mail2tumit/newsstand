@@ -2,12 +2,10 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp } from "lucide-react";
-import { useRef, useState } from "react";
 
 import { setReaction, type CommentThreadResponse, type CommunityTarget } from "@/lib/api/community";
 import { threadQueryKey } from "./community-types";
 import { MutationError, SignInPrompt, isExpiredSession } from "./mutation-error";
-import { TurnstileWidget, turnstileEnabled, type TurnstileHandle } from "./turnstile-widget";
 import { CURRENT_USER_QUERY_KEY } from "./use-current-user";
 
 interface UpvoteControlProps {
@@ -22,14 +20,9 @@ interface UpvoteControlProps {
 export function UpvoteControl({ target, count, upvoted, signedIn, returnTo }: UpvoteControlProps) {
   const queryClient = useQueryClient();
   const key = threadQueryKey(target);
-  const [token, setToken] = useState<string | null>(null);
-  const widgetRef = useRef<TurnstileHandle>(null);
-  // Only setting an upvote waits for a Turnstile token; withdrawing is a
-  // delete and the API does not gate it, so it never waits on the widget.
-  const needsToken = turnstileEnabled() && signedIn;
 
   const mutation = useMutation({
-    mutationFn: (next: boolean) => setReaction(target, next, token),
+    mutationFn: (next: boolean) => setReaction(target, next),
     onMutate: async (next) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<CommentThreadResponse>(key);
@@ -52,7 +45,6 @@ export function UpvoteControl({ target, count, upvoted, signedIn, returnTo }: Up
       if (isExpiredSession(error)) void queryClient.invalidateQueries({ queryKey: CURRENT_USER_QUERY_KEY });
     },
     onSettled: () => {
-      widgetRef.current?.reset();
       void queryClient.invalidateQueries({ queryKey: key });
     },
   });
@@ -67,7 +59,7 @@ export function UpvoteControl({ target, count, upvoted, signedIn, returnTo }: Up
             type="button"
             aria-pressed={upvoted}
             aria-label={upvoted ? `Withdraw your upvote (${label})` : `Upvote (${label})`}
-            disabled={mutation.isPending || (!upvoted && needsToken && !token)}
+            disabled={mutation.isPending}
             onClick={() => mutation.mutate(!upvoted)}
             className={upvoted
               ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60"
@@ -87,7 +79,6 @@ export function UpvoteControl({ target, count, upvoted, signedIn, returnTo }: Up
           </>
         )}
       </div>
-      {signedIn && needsToken ? <TurnstileWidget ref={widgetRef} onTokenChange={setToken} /> : null}
       <MutationError error={mutation.error} returnTo={returnTo} />
     </div>
   );

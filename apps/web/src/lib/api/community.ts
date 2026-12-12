@@ -6,7 +6,6 @@ export type CommunityComment = components["schemas"]["CommunityComment"];
 export type CommentThreadResponse = components["schemas"]["CommentThreadResponse"];
 export type CreateCommentRequest = components["schemas"]["CreateCommentRequest"];
 export type UpdateCommentRequest = components["schemas"]["UpdateCommentRequest"];
-export type ReactionRequest = components["schemas"]["ReactionRequest"];
 export type ReactionState = components["schemas"]["ReactionState"];
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
 
@@ -145,13 +144,9 @@ export function deleteComment(commentId: number): Promise<void> {
 export function setReaction(
   target: CommunityTarget,
   upvoted: boolean,
-  turnstileToken?: string | null,
 ): Promise<ReactionState> {
-  const hasToken = Boolean(turnstileToken);
   return communityRequest<ReactionState>(reactionPath(target), {
     method: upvoted ? "PUT" : "DELETE",
-    // The API accepts an empty DELETE body; only send one when carrying a token.
-    body: hasToken ? JSON.stringify({ turnstileToken } satisfies ReactionRequest) : undefined,
   });
 }
 
