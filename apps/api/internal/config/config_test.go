@@ -1,6 +1,9 @@
 package config
 
 import (
+	"bytes"
+	"log"
+	"os"
 	"strings"
 	"testing"
 )
@@ -35,6 +38,35 @@ func TestWebOrigin(t *testing.T) {
 	}
 }
 
+func TestValidateProductionDoesNotEchoRawValue(t *testing.T) {
+	raw := "https://user:hunter2@newsstand.example.com"
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("WEB_ORIGIN", raw)
+	t.Setenv("TURNSTILE_SECRET_KEY", "secret")
+	err := LoadAuth().ValidateProduction()
+	if err == nil {
+		t.Fatalf("ValidateProduction() = nil, want error for userinfo WEB_ORIGIN")
+	}
+	if strings.Contains(err.Error(), "hunter2") || strings.Contains(err.Error(), raw) || strings.Contains(err.Error(), "localhost") {
+		t.Fatalf("ValidateProduction() error echoes raw/fallback value: %q", err.Error())
+	}
+	if !strings.Contains(err.Error(), "WEB_ORIGIN") {
+		t.Fatalf("ValidateProduction() error = %q, want WEB_ORIGIN failure class", err.Error())
+	}
+}
+
+func TestWebOriginWarningDoesNotEchoRawValue(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+
+	t.Setenv("WEB_ORIGIN", "https://user:hunter2@newsstand.example.com/app")
+	_ = webOrigin()
+	if strings.Contains(buf.String(), "hunter2") {
+		t.Fatalf("webOrigin warning echoes raw value: %q", buf.String())
+	}
+}
+
 func TestValidateProduction(t *testing.T) {
 	cases := []struct {
 		name          string
@@ -48,7 +80,9 @@ func TestValidateProduction(t *testing.T) {
 		{"production http web origin", "production", "http://newsstand.example.com", "secret", "WEB_ORIGIN"},
 		{"production localhost http", "production", "http://localhost:3000", "secret", "WEB_ORIGIN"},
 		{"production localhost https", "production", "https://localhost:3000", "secret", "WEB_ORIGIN"},
+		{"production localhost trailing dot", "production", "https://localhost.:3000", "secret", "WEB_ORIGIN"},
 		{"production loopback ip", "production", "https://127.0.0.1:3000", "secret", "WEB_ORIGIN"},
+		{"production loopback ip trailing dot", "production", "https://127.0.0.1.:3000", "secret", "WEB_ORIGIN"},
 		{"production path rejected", "production", "https://newsstand.example.com/app", "secret", "WEB_ORIGIN"},
 		{"production query rejected", "production", "https://newsstand.example.com?x=1", "secret", "WEB_ORIGIN"},
 		{"production fragment rejected", "production", "https://newsstand.example.com#frag", "secret", "WEB_ORIGIN"},
