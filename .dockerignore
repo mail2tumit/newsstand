@@ -1,0 +1,10 @@
+.git
+.scratch
+.env
+.env.*
+**/node_modules
+apps/web
+**/.next
+**/dist
+Dockerfile
+.dockerignore
