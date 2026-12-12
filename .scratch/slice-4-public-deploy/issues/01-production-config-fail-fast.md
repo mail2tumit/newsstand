@@ -4,7 +4,7 @@
 
 **Blocked by:** none.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] With `APP_ENV=production` and `WEB_ORIGIN` unset, empty, non-HTTPS, or not a bare origin, the API exits at startup with a clear log line naming the problem; the localhost default is never used in production.
 - [x] With `APP_ENV=production` and `TURNSTILE_SECRET_KEY` unset or empty, the API exits at startup with a clear log line; the local "skip verification with warning" posture is unreachable in production.

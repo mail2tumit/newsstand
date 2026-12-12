@@ -4,7 +4,7 @@
 
 **Blocked by:** none.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Article, competition, team, and match list/detail GET responses carry `Cache-Control: public, max-age=60` with stale-while-revalidate (exact values pinned by tests).
 - [x] Comment thread and reaction-state GET responses (which resolve viewer `mine`/upvoted/badge state) are never publicly cacheable (`private, no-store` or equivalent).
