@@ -6,9 +6,6 @@ sqlc = "1.31.1"
 "go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "v2.9.0"
 "go:github.com/pressly/goose/v3/cmd/goose" = "latest"
 
-[env]
-_.file = ".env"
-
 [tasks."db:up"]
 description = "Start local PostgreSQL container"
 run = "docker compose up -d postgres"
