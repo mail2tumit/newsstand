@@ -38,6 +38,9 @@ func main() {
 	// Auth and bot defense are server-only: secrets load here, never in the
 	// worker, and absent credentials degrade loudly instead of crashing.
 	authCfg := config.LoadAuth()
+	if err := authCfg.ValidateProduction(); err != nil {
+		log.Fatalf("invalid production configuration: %v", err)
+	}
 	opts := []httpapi.Option{
 		httpapi.WithSessionSecret([]byte(authCfg.SessionSecret), authCfg.GoogleClientID),
 		httpapi.WithWebOrigin(authCfg.WebOrigin),
