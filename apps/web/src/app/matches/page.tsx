@@ -7,6 +7,7 @@ import { PrototypeSwitcher } from "@/components/prototype/PrototypeSwitcher";
 import { VariantA } from "@/components/prototype/VariantA";
 import { VariantB } from "@/components/prototype/VariantB";
 import { VariantC } from "@/components/prototype/VariantC";
+import { VariantD } from "@/components/prototype/VariantD";
 import type { Match } from "@/lib/api/client";
 import { groupMatches } from "@/lib/prototype-match-zones";
 import { listCompetitions, listMatches } from "@/lib/api/client";
@@ -37,6 +38,7 @@ const PROTOTYPE_VARIANTS: MatchesPrototypeVariant[] = [
   { key: "A", label: "Three zones" },
   { key: "B", label: "Spotlight hero" },
   { key: "C", label: "One timeline" },
+  { key: "D", label: "Zones + spotlight" },
 ];
 
 interface MatchesPageProps {
@@ -156,6 +158,7 @@ function PrototypeVariantContent({ variant, matches }: { variant: string; matche
       {variant === "A" && <VariantA zones={zones} />}
       {variant === "B" && <VariantB zones={zones} />}
       {variant === "C" && <VariantC zones={zones} nowIso={now.toISOString()} />}
+      {variant === "D" && <VariantD zones={zones} /> }
       <PrototypeSwitcher variants={PROTOTYPE_VARIANTS} current={variant} />
     </>
   );

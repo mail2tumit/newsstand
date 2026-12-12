@@ -14,7 +14,7 @@ function Crest({ url, size }: { url?: string | null; size: number }) {
   );
 }
 
-function Hero({ match, live }: { match: Match; live: boolean }) {
+export function Hero({ match, live }: { match: Match; live: boolean }) {
   const hasScore = match.homeScore != null && match.awayScore != null;
   return (
     <Link href={`/matches/${match.id}`} className="block overflow-hidden rounded-2xl bg-slate-900 p-6 text-white shadow-lg">
