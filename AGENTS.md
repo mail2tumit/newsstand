@@ -13,3 +13,7 @@ Five canonical roles mapped 1:1 (needs-triage, needs-info, ready-for-agent, read
 ### Domain docs
 
 Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Branch naming
+
+Prefix branches with the slug of the AI model driving the work, replacing the old fixed `freebuff` prefix: `<model-slug>/<feature-slug>`. Derive the slug from the `PI_MODEL` env var (provider/model), lowercased with `/` replaced by `-` — e.g. `openrouter/free` → `openrouter-free/<feature>`. If `PI_MODEL` is unset, ask the user which model name to use instead of guessing.
