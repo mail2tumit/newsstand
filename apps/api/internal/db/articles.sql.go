@@ -77,7 +77,8 @@ SELECT
     s.slug AS source_slug
 FROM articles a
 JOIN sources s ON s.id = a.source_id
-WHERE (
+WHERE a.is_womens_football = false
+  AND (
         cardinality($1::text[]) = 0
         OR a.league = ANY ($1::text[])
     )
@@ -195,7 +196,8 @@ INSERT INTO articles (
     source_url,
     image_url,
     published_at,
-    league
+    league,
+    is_womens_football
 ) VALUES (
     $1,
     $2,
@@ -205,7 +207,8 @@ INSERT INTO articles (
     $6,
     $7,
     $8,
-    $9
+    $9,
+    $10
 )
 ON CONFLICT (source_id, guid) DO UPDATE SET
     title = EXCLUDED.title,
@@ -214,20 +217,22 @@ ON CONFLICT (source_id, guid) DO UPDATE SET
     image_url = EXCLUDED.image_url,
     published_at = EXCLUDED.published_at,
     league = EXCLUDED.league,
+    is_womens_football = EXCLUDED.is_womens_football,
     updated_at = NOW()
 RETURNING id, slug
 `
 
 type UpsertArticleParams struct {
-	SourceID    int64              `json:"source_id"`
-	Guid        string             `json:"guid"`
-	Slug        string             `json:"slug"`
-	Title       string             `json:"title"`
-	Summary     string             `json:"summary"`
-	SourceUrl   string             `json:"source_url"`
-	ImageUrl    pgtype.Text        `json:"image_url"`
-	PublishedAt pgtype.Timestamptz `json:"published_at"`
-	League      string             `json:"league"`
+	SourceID         int64              `json:"source_id"`
+	Guid             string             `json:"guid"`
+	Slug             string             `json:"slug"`
+	Title            string             `json:"title"`
+	Summary          string             `json:"summary"`
+	SourceUrl        string             `json:"source_url"`
+	ImageUrl         pgtype.Text        `json:"image_url"`
+	PublishedAt      pgtype.Timestamptz `json:"published_at"`
+	League           string             `json:"league"`
+	IsWomensFootball bool               `json:"is_womens_football"`
 }
 
 type UpsertArticleRow struct {
@@ -246,6 +251,7 @@ func (q *Queries) UpsertArticle(ctx context.Context, arg UpsertArticleParams) (U
 		arg.ImageUrl,
 		arg.PublishedAt,
 		arg.League,
+		arg.IsWomensFootball,
 	)
 	var i UpsertArticleRow
 	err := row.Scan(&i.ID, &i.Slug)

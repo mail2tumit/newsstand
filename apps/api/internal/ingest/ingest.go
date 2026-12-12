@@ -31,15 +31,16 @@ type Source struct {
 
 // Article is the stored representation of one story from one outlet.
 type Article struct {
-	SourceID    int64
-	GUID        string
-	Slug        string
-	Title       string
-	Summary     string
-	SourceURL   string
-	ImageURL    *string
-	PublishedAt time.Time
-	League      string
+	SourceID         int64
+	GUID             string
+	Slug             string
+	Title            string
+	Summary          string
+	SourceURL        string
+	ImageURL         *string
+	PublishedAt      time.Time
+	League           string
+	IsWomensFootball bool
 }
 
 // Fetcher retrieves a feed's bytes. Real use is HTTP; tests serve fixtures.
@@ -182,15 +183,16 @@ func (s *Syncer) toArticle(source Source, item rss.Item) (Article, bool) {
 	summary := Summarise(item.Description)
 
 	return Article{
-		SourceID:    source.ID,
-		GUID:        guid,
-		Slug:        articles.Slugify(title) + "-" + source.Slug,
-		Title:       title,
-		Summary:     summary,
-		SourceURL:   link,
-		ImageURL:    item.ImageURL(),
-		PublishedAt: parsePublished(item.PubDate, s.now()),
-		League:      articles.DeriveLeague(title, summary),
+		SourceID:         source.ID,
+		GUID:             guid,
+		Slug:             articles.Slugify(title) + "-" + source.Slug,
+		Title:            title,
+		Summary:          summary,
+		SourceURL:        link,
+		ImageURL:         item.ImageURL(),
+		PublishedAt:      parsePublished(item.PubDate, s.now()),
+		League:           articles.DeriveLeague(title, summary),
+		IsWomensFootball: articles.IsWomensFootball(title, summary, link),
 	}, true
 }
 

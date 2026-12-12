@@ -13,7 +13,8 @@ SELECT
     s.slug AS source_slug
 FROM articles a
 JOIN sources s ON s.id = a.source_id
-WHERE (
+WHERE a.is_womens_football = false
+  AND (
         cardinality(sqlc.arg(leagues)::text[]) = 0
         OR a.league = ANY (sqlc.arg(leagues)::text[])
     )
@@ -56,7 +57,8 @@ INSERT INTO articles (
     source_url,
     image_url,
     published_at,
-    league
+    league,
+    is_womens_football
 ) VALUES (
     sqlc.arg(source_id),
     sqlc.arg(guid),
@@ -66,7 +68,8 @@ INSERT INTO articles (
     sqlc.arg(source_url),
     sqlc.arg(image_url),
     sqlc.arg(published_at),
-    sqlc.arg(league)
+    sqlc.arg(league),
+    sqlc.arg(is_womens_football)
 )
 ON CONFLICT (source_id, guid) DO UPDATE SET
     title = EXCLUDED.title,
@@ -75,5 +78,6 @@ ON CONFLICT (source_id, guid) DO UPDATE SET
     image_url = EXCLUDED.image_url,
     published_at = EXCLUDED.published_at,
     league = EXCLUDED.league,
+    is_womens_football = EXCLUDED.is_womens_football,
     updated_at = NOW()
 RETURNING id, slug;
