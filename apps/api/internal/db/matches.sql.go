@@ -91,46 +91,6 @@ func (q *Queries) GetMatchByID(ctx context.Context, id int64) (GetMatchByIDRow, 
 	return i, err
 }
 
-const listCompetitions = `-- name: ListCompetitions :many
-SELECT id, provider_id, code, name, emblem_url
-FROM competitions
-ORDER BY name, id
-`
-
-type ListCompetitionsRow struct {
-	ID         int64       `json:"id"`
-	ProviderID int64       `json:"provider_id"`
-	Code       string      `json:"code"`
-	Name       string      `json:"name"`
-	EmblemUrl  pgtype.Text `json:"emblem_url"`
-}
-
-func (q *Queries) ListCompetitions(ctx context.Context) ([]ListCompetitionsRow, error) {
-	rows, err := q.db.Query(ctx, listCompetitions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListCompetitionsRow
-	for rows.Next() {
-		var i ListCompetitionsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProviderID,
-			&i.Code,
-			&i.Name,
-			&i.EmblemUrl,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listMatches = `-- name: ListMatches :many
 SELECT
     m.id,
@@ -255,4 +215,75 @@ func (q *Queries) ListMatches(ctx context.Context, arg ListMatchesParams) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertMatch = `-- name: UpsertMatch :one
+INSERT INTO matches (
+    provider_id,
+    competition_id,
+    home_team_id,
+    away_team_id,
+    kickoff_at,
+    status,
+    home_score,
+    away_score
+) VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8
+)
+ON CONFLICT (provider_id) DO UPDATE SET
+    competition_id = EXCLUDED.competition_id,
+    home_team_id = EXCLUDED.home_team_id,
+    away_team_id = EXCLUDED.away_team_id,
+    kickoff_at = EXCLUDED.kickoff_at,
+    status = EXCLUDED.status,
+    home_score = EXCLUDED.home_score,
+    away_score = EXCLUDED.away_score,
+    updated_at = NOW()
+RETURNING id, provider_id, competition_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, created_at, updated_at
+`
+
+type UpsertMatchParams struct {
+	ProviderID    int64              `json:"provider_id"`
+	CompetitionID int64              `json:"competition_id"`
+	HomeTeamID    int64              `json:"home_team_id"`
+	AwayTeamID    int64              `json:"away_team_id"`
+	KickoffAt     pgtype.Timestamptz `json:"kickoff_at"`
+	Status        string             `json:"status"`
+	HomeScore     pgtype.Int4        `json:"home_score"`
+	AwayScore     pgtype.Int4        `json:"away_score"`
+}
+
+func (q *Queries) UpsertMatch(ctx context.Context, arg UpsertMatchParams) (Match, error) {
+	row := q.db.QueryRow(ctx, upsertMatch,
+		arg.ProviderID,
+		arg.CompetitionID,
+		arg.HomeTeamID,
+		arg.AwayTeamID,
+		arg.KickoffAt,
+		arg.Status,
+		arg.HomeScore,
+		arg.AwayScore,
+	)
+	var i Match
+	err := row.Scan(
+		&i.ID,
+		&i.ProviderID,
+		&i.CompetitionID,
+		&i.HomeTeamID,
+		&i.AwayTeamID,
+		&i.KickoffAt,
+		&i.Status,
+		&i.HomeScore,
+		&i.AwayScore,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
