@@ -80,12 +80,14 @@ func (h *Handler) setAuthCookie(c *gin.Context, name, value, path string, maxAge
 	c.SetCookie(name, value, maxAge, path, "", h.secureCookie, true)
 }
 
-func (h *Handler) redirectURI(c *gin.Context) string {
-	scheme := "http"
-	if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	return scheme + "://" + c.Request.Host + "/api/v1/auth/google/callback"
+// redirectURI is the OAuth callback URL registered with Google. It is
+// derived from the configured web origin, not the request Host: browsers
+// reach the API through the web origin's /api rewrite, so Google calls
+// back on the web origin and the rewrite proxies it here. This keeps the
+// flow working when the API itself is not publicly reachable, and the
+// authorize/exchange URIs always match because both come from config.
+func (h *Handler) redirectURI() string {
+	return h.webOrigin + "/api/v1/auth/google/callback"
 }
 
 // LoginGoogle starts Google sign-in (GET /api/v1/auth/google/login).
@@ -104,7 +106,7 @@ func (h *Handler) LoginGoogle(c *gin.Context, params api.LoginGoogleParams) {
 	}
 	h.setAuthCookie(c, stateCookieName, state, oauthCookiePath, 600)
 	h.setAuthCookie(c, returnCookieName, returnTo, oauthCookiePath, 600)
-	c.Redirect(http.StatusFound, auth.AuthCodeURL(h.googleClientID, h.redirectURI(c), state))
+	c.Redirect(http.StatusFound, auth.AuthCodeURL(h.googleClientID, h.redirectURI(), state))
 }
 
 // GoogleCallback completes sign-in (GET /api/v1/auth/google/callback).
@@ -128,7 +130,7 @@ func (h *Handler) GoogleCallback(c *gin.Context, params api.GoogleCallbackParams
 		return
 	}
 
-	profile, err := h.google.Exchange(ctx, params.Code, h.redirectURI(c))
+	profile, err := h.google.Exchange(ctx, params.Code, h.redirectURI())
 	if errors.Is(err, auth.ErrGoogleExchange) {
 		writeError(c, http.StatusBadRequest, "invalid_code", "could not complete sign-in with Google")
 		return
@@ -157,7 +159,9 @@ func (h *Handler) GoogleCallback(c *gin.Context, params api.GoogleCallbackParams
 		return
 	}
 	h.setAuthCookie(c, sessionCookieName, token, "/", int(auth.SessionExpiry/time.Second))
-	c.Redirect(http.StatusFound, returnTo)
+	// returnTo is a bare local path; prefix the web origin or the browser
+	// would resolve it against this API origin instead of the web app.
+	c.Redirect(http.StatusFound, h.webOrigin+returnTo)
 }
 
 // Logout clears the session cookie (POST /api/v1/auth/logout).

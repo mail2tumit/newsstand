@@ -40,6 +40,7 @@ func main() {
 	authCfg := config.LoadAuth()
 	opts := []httpapi.Option{
 		httpapi.WithSessionSecret([]byte(authCfg.SessionSecret), authCfg.GoogleClientID),
+		httpapi.WithWebOrigin(authCfg.WebOrigin),
 		httpapi.WithSecureCookie(authCfg.SecureCookie),
 		httpapi.WithRateLimiters(ratelimit.New(10, nil), ratelimit.New(60, nil)),
 	}

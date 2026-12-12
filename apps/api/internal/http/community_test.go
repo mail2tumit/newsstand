@@ -100,7 +100,9 @@ func TestGoogleLoginAndCallback(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("login status = %d body %s", rec.Code, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "accounts.google.com") || !strings.Contains(loc, "state=test-state") {
+	// The OAuth redirect_uri is bound to the web origin (single-origin
+	// flow through the /api rewrite), not the API's own host.
+	if loc := rec.Header().Get("Location"); !strings.Contains(loc, "accounts.google.com") || !strings.Contains(loc, "state=test-state") || !strings.Contains(loc, "redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fapi%2Fv1%2Fauth%2Fgoogle%2Fcallback") {
 		t.Fatalf("login redirect unexpected: %s", loc)
 	}
 	var cookies []*http.Cookie
@@ -122,7 +124,7 @@ func TestGoogleLoginAndCallback(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/articles/hello" {
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "http://localhost:3000/articles/hello" {
 		t.Fatalf("callback = %d loc %q body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 	setCookie := strings.Join(rec.Header().Values("Set-Cookie"), "\n")
@@ -513,7 +515,7 @@ func TestLoginReturnPathCookieBoundAndSanitized(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != defaultReturnTo {
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "http://localhost:3000"+defaultReturnTo {
 		t.Fatalf("callback = %d loc %q body %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
 	}
 

@@ -80,11 +80,14 @@ type Handler struct {
 	// Auth and bot-defense dependencies, set via options. Zero values mean
 	// the feature is unconfigured: sign-in reports unavailable, Turnstile
 	// checks are skipped, and rate limits are off.
-	sessionSecret   []byte
-	googleClientID  string
-	google          auth.GoogleProvider
-	turnstile       auth.TurnstileVerifier
-	secureCookie    bool
+	sessionSecret  []byte
+	googleClientID string
+	google         auth.GoogleProvider
+	turnstile      auth.TurnstileVerifier
+	secureCookie   bool
+	// webOrigin is the public origin of the web app; the OAuth callback
+	// redirects to webOrigin + return path (see WithWebOrigin).
+	webOrigin       string
 	commentLimiter  *ratelimit.Limiter
 	reactionLimiter *ratelimit.Limiter
 	stateFunc       func() string
@@ -112,6 +115,16 @@ func WithTurnstileVerifier(v auth.TurnstileVerifier) Option {
 	return func(h *Handler) { h.turnstile = v }
 }
 
+// WithWebOrigin sets the web app origin the OAuth callback redirects to
+// after sign-in. Empty leaves the default (local dev origin).
+func WithWebOrigin(origin string) Option {
+	return func(h *Handler) {
+		if origin = strings.TrimSuffix(origin, "/"); origin != "" {
+			h.webOrigin = origin
+		}
+	}
+}
+
 // WithSecureCookie requires the Secure attribute on auth cookies.
 func WithSecureCookie(secure bool) Option {
 	return func(h *Handler) { h.secureCookie = secure }
@@ -133,8 +146,9 @@ func WithStateFunc(f func() string) Option {
 // NewHandler constructs a Handler with its required dependencies.
 func NewHandler(store Store, opts ...Option) *Handler {
 	h := &Handler{
-		db:  store,
-		now: func() time.Time { return time.Now().UTC() },
+		db:        store,
+		now:       func() time.Time { return time.Now().UTC() },
+		webOrigin: "http://localhost:3000",
 	}
 	for _, opt := range opts {
 		opt(h)

@@ -2,7 +2,9 @@ package config
 
 import (
 	"log"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -38,6 +40,10 @@ func Load() Config {
 	}
 }
 
+// DefaultWebOrigin is where the browser is sent after sign-in when
+// WEB_ORIGIN is unset: the local Next.js dev server.
+const DefaultWebOrigin = "http://localhost:3000"
+
 // AuthConfig holds server-only settings for sign-in and bot defense.
 // It is loaded only by the API server process (see LoadAuth), never by the
 // worker, so secrets cannot leak into a process that does not need them.
@@ -47,6 +53,10 @@ type AuthConfig struct {
 	SessionSecret      string
 	TurnstileSecret    string
 	SecureCookie       bool
+	// WebOrigin is the public origin of the web app; the OAuth callback
+	// redirects there (plus the cookie-bound return path) because a
+	// relative redirect would resolve against the API's own origin.
+	WebOrigin string
 }
 
 // LoadAuth reads the auth-related environment for the API server.
@@ -65,7 +75,24 @@ func LoadAuth() AuthConfig {
 		SessionSecret:      os.Getenv("SESSION_SECRET"),
 		TurnstileSecret:    os.Getenv("TURNSTILE_SECRET_KEY"),
 		SecureCookie:       secure,
+		WebOrigin:          webOrigin(),
 	}
+}
+
+// webOrigin reads WEB_ORIGIN, falling back to DefaultWebOrigin when unset
+// or not a bare http(s) origin.
+func webOrigin() string {
+	raw := strings.TrimSpace(os.Getenv("WEB_ORIGIN"))
+	if raw == "" {
+		return DefaultWebOrigin
+	}
+	raw = strings.TrimSuffix(raw, "/")
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" || u.User != nil {
+		log.Printf("warning: WEB_ORIGIN %q is not a bare http(s) origin; falling back to %s", raw, DefaultWebOrigin)
+		return DefaultWebOrigin
+	}
+	return raw
 }
 
 // GoogleConfigured reports whether sign-in can run at all.
