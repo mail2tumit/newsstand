@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,6 +39,116 @@ func Load() Config {
 		DatabaseURL:  dbURL,
 		PollInterval: pollInterval(),
 	}
+}
+
+// DefaultMatchSyncInterval is how often the match sync polls football-data.org.
+// Default 15 minutes so a startup burst stays under the provider's
+// ten-requests-per-minute free-tier cap.
+const (
+	DefaultMatchSyncInterval = 15 * time.Minute
+	DefaultMatchSyncFromDays = -3
+	DefaultMatchSyncToDays   = 14
+)
+
+// DefaultMatchSyncCodes are the default competition codes the match sync
+// polls when COMPETITION_CODES is unset. It covers the two seeded
+// competitions the sync can update in place.
+var DefaultMatchSyncCodes = []string{"PL", "CL"}
+
+// MatchSyncConfig holds worker-only settings for the match sync job.
+// It is loaded only by the worker process (see LoadMatchSyncConfig),
+// never by the API server, so the token stays worker-only.
+type MatchSyncConfig struct {
+	Token            string
+	Interval         time.Duration
+	CompetitionCodes []string
+	FromDays         int
+	ToDays           int
+}
+
+// LoadMatchSyncConfig reads the match sync settings from environment.
+// FOOTBALL_DATA_API_TOKEN is required; when unset the match sync job is
+// disabled at the worker level.
+func LoadMatchSyncConfig() MatchSyncConfig {
+	codes := strings.Split(strings.TrimSpace(os.Getenv("COMPETITION_CODES")), ",")
+	codes = normalizeCodes(codes)
+	if len(codes) == 0 {
+		codes = DefaultMatchSyncCodes
+	}
+	if len(codes) > MaxCompetitionCodes {
+		codes = codes[:MaxCompetitionCodes]
+	}
+
+	interval := matchSyncInterval()
+	fromDays, toDays := matchSyncDateWindow()
+
+	return MatchSyncConfig{
+		Token:            os.Getenv("FOOTBALL_DATA_API_TOKEN"),
+		Interval:         interval,
+		CompetitionCodes: codes,
+		FromDays:         fromDays,
+		ToDays:           toDays,
+	}
+}
+
+// MaxCompetitionCodes caps configured competitions so one startup burst
+// (1 competitions request + 1 matches request per competition) stays under
+// the provider free tier's 10-requests-per-minute limit.
+const MaxCompetitionCodes = 8
+
+// normalizeCodes upper-cases, trims, drops empties, and de-duplicates.
+func normalizeCodes(codes []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, c := range codes {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		out = append(out, c)
+	}
+	return out
+}
+
+// matchSyncInterval reads WORKER_MATCH_SYNC_INTERVAL, defaulting to
+// DefaultMatchSyncInterval rather than refusing to start over a typo.
+func matchSyncInterval() time.Duration {
+	raw := os.Getenv("WORKER_MATCH_SYNC_INTERVAL")
+	if raw == "" {
+		return DefaultMatchSyncInterval
+	}
+	interval, err := time.ParseDuration(raw)
+	if err != nil || interval <= 0 {
+		log.Printf("warning: invalid WORKER_MATCH_SYNC_INTERVAL %q; using %s", raw, DefaultMatchSyncInterval)
+		return DefaultMatchSyncInterval
+	}
+	return interval
+}
+
+// matchSyncDateWindow reads MATCH_SYNC_FROM_DAYS and MATCH_SYNC_TO_DAYS,
+// defaulting to the spec window (3 days back to 14 days ahead).
+func matchSyncDateWindow() (int, int) {
+	fromDays := matchSyncDay("MATCH_SYNC_FROM_DAYS", DefaultMatchSyncFromDays)
+	toDays := matchSyncDay("MATCH_SYNC_TO_DAYS", DefaultMatchSyncToDays)
+	if toDays < fromDays {
+		toDays = fromDays
+	}
+	return fromDays, toDays
+}
+
+// matchSyncDay reads one day-offset env var, defaulting on error.
+func matchSyncDay(name string, def int) int {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return def
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		log.Printf("warning: invalid %s %q; using %d", name, raw, def)
+		return def
+	}
+	return v
 }
 
 // DefaultWebOrigin is where the browser is sent after sign-in when
