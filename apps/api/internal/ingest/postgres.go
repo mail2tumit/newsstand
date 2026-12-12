@@ -67,15 +67,16 @@ func (s *PostgresStore) UpsertArticle(ctx context.Context, article Article) erro
 		}
 
 		_, err := s.queries.UpsertArticle(ctx, db.UpsertArticleParams{
-			SourceID:    article.SourceID,
-			Guid:        article.GUID,
-			Slug:        articles.SlugWithSuffix(article.Slug, attempt),
-			Title:       article.Title,
-			Summary:     article.Summary,
-			SourceUrl:   article.SourceURL,
-			ImageUrl:    image,
-			PublishedAt: pgtype.Timestamptz{Time: article.PublishedAt, Valid: true},
-			League:      article.League,
+			SourceID:         article.SourceID,
+			Guid:             article.GUID,
+			Slug:             articles.SlugWithSuffix(article.Slug, attempt),
+			Title:            article.Title,
+			Summary:          article.Summary,
+			SourceUrl:        article.SourceURL,
+			ImageUrl:         image,
+			PublishedAt:      pgtype.Timestamptz{Time: article.PublishedAt, Valid: true},
+			League:           article.League,
+			IsWomensFootball: article.IsWomensFootball,
 		})
 		if err == nil {
 			return nil

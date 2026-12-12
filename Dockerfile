@@ -11,7 +11,12 @@ RUN go mod download
 
 COPY apps/api/ ./
 
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server \
+# Release version stamped into the server binary (see internal/version).
+# Render passes orchestrator env vars as build args when declared here;
+# local builds fall back to the default (keep it in sync with the package).
+ARG APP_VERSION=0.2.0
+
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X github.com/tumit/newsstand/apps/api/internal/version.Version=${APP_VERSION}" -o /out/server ./cmd/server \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/supervisor ./cmd/supervisor
 

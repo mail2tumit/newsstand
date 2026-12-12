@@ -15,6 +15,7 @@ import (
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	httpapi "github.com/tumit/newsstand/apps/api/internal/http"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
+	"github.com/tumit/newsstand/apps/api/internal/version"
 )
 
 func main() {
@@ -69,7 +70,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("newsstand-api listening on :%s", cfg.Port)
+		log.Printf("newsstand-api %s listening on :%s", version.Version, cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("listen: %v", err)
 		}
