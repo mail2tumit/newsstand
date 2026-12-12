@@ -27,3 +27,27 @@ The reader-facing, newest-first list of Articles, optionally narrowed by League 
 ## Outlet
 
 The publication a Source belongs to, as readers know it (BBC Sport, ESPN, the Guardian). Used in reader-facing language; Source is the stored thing.
+
+## User
+
+A reader who has signed in with a Google account. Signing in is what lets a reader join the discussion; reading the Feed, an Article, and the Match Center needs no User.
+
+A User is recognised across visits by their Google identity, and their display name and avatar are the ones on their Google profile.
+
+## Comment
+
+Text a User posts on an Article or on a match. A Comment may reply to another Comment, but only one level deep: a reply cannot itself be replied to.
+
+A Comment belongs to exactly one Article or one match — never both, never neither — and only its author can edit or delete it.
+
+## Reaction
+
+A User's upvote on an Article or a match. There is one kind of Reaction: the upvote.
+
+A User has at most one Reaction per Article or per match; upvoting again withdraws it.
+
+## Favourite Team
+
+The Team a User has chosen to support, shown as a badge beside their name on their Comments.
+
+A User may have no Favourite Team, and clearing the choice returns them to having none.

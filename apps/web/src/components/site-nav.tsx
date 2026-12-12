@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { NavAuth } from "@/components/community/nav-auth";
+
 const LINKS = [
   { href: "/articles", label: "News" },
   { href: "/matches", label: "Match Center" },
@@ -44,6 +46,9 @@ export function SiteNav() {
               </li>
             );
           })}
+          <li>
+            <NavAuth />
+          </li>
         </ul>
       </nav>
     </header>

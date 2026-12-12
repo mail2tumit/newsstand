@@ -29,6 +29,18 @@ type Article struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Comment struct {
+	ID        int64              `json:"id"`
+	AuthorID  int64              `json:"author_id"`
+	ArticleID pgtype.Int8        `json:"article_id"`
+	MatchID   pgtype.Int8        `json:"match_id"`
+	ParentID  pgtype.Int8        `json:"parent_id"`
+	Body      string             `json:"body"`
+	EditedAt  pgtype.Timestamptz `json:"edited_at"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Competition struct {
 	ID         int64              `json:"id"`
 	ProviderID int64              `json:"provider_id"`
@@ -53,6 +65,15 @@ type Match struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Reaction struct {
+	ID        int64              `json:"id"`
+	UserID    int64              `json:"user_id"`
+	Kind      string             `json:"kind"`
+	ArticleID pgtype.Int8        `json:"article_id"`
+	MatchID   pgtype.Int8        `json:"match_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Source struct {
 	ID        int64              `json:"id"`
 	Slug      string             `json:"slug"`
@@ -70,4 +91,15 @@ type Team struct {
 	ClubColours pgtype.Text        `json:"club_colours"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type User struct {
+	ID             int64              `json:"id"`
+	GoogleSubject  string             `json:"google_subject"`
+	Email          string             `json:"email"`
+	DisplayName    string             `json:"display_name"`
+	AvatarUrl      pgtype.Text        `json:"avatar_url"`
+	FavoriteTeamID pgtype.Int8        `json:"favorite_team_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }

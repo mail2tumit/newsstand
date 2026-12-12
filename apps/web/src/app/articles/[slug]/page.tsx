@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CommunitySection } from "@/components/community/community-section";
 import { getArticle } from "@/lib/api/client";
 import { formatPublished, leagueLabel } from "@/lib/articles";
 
@@ -102,6 +103,8 @@ export default async function StoryPage({ params }: StoryPageProps) {
           {article.source.name}.
         </p>
       </article>
+
+      <CommunitySection target={{ kind: "article", slug: article.slug }} />
     </main>
   );
 }

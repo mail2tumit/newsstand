@@ -43,6 +43,9 @@ type stubStore struct {
 	match    db.GetMatchByIDRow
 	matchErr error
 	matchID  int64
+
+	comm  *communityStubState
+	teams []db.ListTeamsRow
 }
 
 func (s *stubStore) PingDB(_ context.Context) (int32, error) {
@@ -781,4 +784,302 @@ func TestGetMatch(t *testing.T) {
 func datePtr(year int, month time.Month, day int) *time.Time {
 	value := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 	return &value
+}
+
+// --- Community stub state (in-memory fake behind the same seam) ---
+
+type stubUserRec struct {
+	id      int64
+	subject string
+	email   string
+	name    string
+	avatar  pgtype.Text
+	favID   pgtype.Int8
+}
+
+type stubCommentRec struct {
+	id        int64
+	authorID  int64
+	articleID pgtype.Int8
+	matchID   pgtype.Int8
+	parentID  pgtype.Int8
+	body      string
+	editedAt  pgtype.Timestamptz
+	createdAt pgtype.Timestamptz
+}
+
+type stubReactionRec struct {
+	userID    int64
+	articleID pgtype.Int8
+	matchID   pgtype.Int8
+}
+
+type communityStubState struct {
+	usersByID  map[int64]*stubUserRec
+	usersBySub map[string]*stubUserRec
+	comments   []stubCommentRec
+	reactions  []stubReactionRec
+	nextUser   int64
+	nextCom    int64
+}
+
+func (s *stubStore) commState() *communityStubState {
+	if s.comm == nil {
+		s.comm = &communityStubState{
+			usersByID:  map[int64]*stubUserRec{},
+			usersBySub: map[string]*stubUserRec{},
+			nextUser:   100,
+			nextCom:    0,
+		}
+	}
+	return s.comm
+}
+
+func (s *stubStore) stubTeams() []db.ListTeamsRow {
+	if s.teams != nil {
+		return s.teams
+	}
+	return []db.ListTeamsRow{
+		{ID: 4, Name: "Liverpool FC", ShortName: pgtype.Text{String: "Liverpool", Valid: true}, CrestUrl: pgtype.Text{String: "https://crests.football-data.org/64.png", Valid: true}, ClubColours: pgtype.Text{String: "Red / White", Valid: true}},
+		{ID: 5, Name: "Leeds United FC", ShortName: pgtype.Text{String: "Leeds United", Valid: true}},
+	}
+}
+
+func (s *stubStore) userRow(u *stubUserRec) db.GetUserByIDRow {
+	row := db.GetUserByIDRow{ID: u.id, Email: u.email, DisplayName: u.name, AvatarUrl: u.avatar, FavoriteTeamID: u.favID}
+	if u.favID.Valid {
+		for _, t := range s.stubTeams() {
+			if t.ID == u.favID.Int64 {
+				row.FavoriteTeamName = pgtype.Text{String: t.Name, Valid: true}
+				row.FavoriteTeamShortName = t.ShortName
+				row.FavoriteTeamCrestUrl = t.CrestUrl
+				row.FavoriteTeamColours = t.ClubColours
+			}
+		}
+	}
+	return row
+}
+
+func (s *stubStore) UpsertUserByGoogleSubject(_ context.Context, arg db.UpsertUserByGoogleSubjectParams) (int64, error) {
+	st := s.commState()
+	if u, ok := st.usersBySub[arg.GoogleSubject]; ok {
+		u.email, u.name, u.avatar = arg.Email, arg.DisplayName, arg.AvatarUrl
+		return u.id, nil
+	}
+	st.nextUser++
+	u := &stubUserRec{id: st.nextUser, subject: arg.GoogleSubject, email: arg.Email, name: arg.DisplayName, avatar: arg.AvatarUrl}
+	st.usersByID[u.id] = u
+	st.usersBySub[u.subject] = u
+	return u.id, nil
+}
+
+func (s *stubStore) GetUserByID(_ context.Context, id int64) (db.GetUserByIDRow, error) {
+	st := s.commState()
+	u, ok := st.usersByID[id]
+	if !ok {
+		return db.GetUserByIDRow{}, pgx.ErrNoRows
+	}
+	return s.userRow(u), nil
+}
+
+func (s *stubStore) SetFavoriteTeam(_ context.Context, arg db.SetFavoriteTeamParams) error {
+	st := s.commState()
+	if u, ok := st.usersByID[arg.ID]; ok {
+		u.favID = arg.FavoriteTeamID
+	}
+	return nil
+}
+
+func (s *stubStore) ListTeams(_ context.Context) ([]db.ListTeamsRow, error) {
+	return s.stubTeams(), nil
+}
+
+func (s *stubStore) commentAuthorFields(c stubCommentRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
+	st := s.commState()
+	u := st.usersByID[c.authorID]
+	if u == nil {
+		return "", pgtype.Text{}, pgtype.Int8{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}
+	}
+	var fn, fs, fc, fcol pgtype.Text
+	if u.favID.Valid {
+		for _, t := range s.stubTeams() {
+			if t.ID == u.favID.Int64 {
+				fn = pgtype.Text{String: t.Name, Valid: true}
+				fs, fc, fcol = t.ShortName, t.CrestUrl, t.ClubColours
+			}
+		}
+	}
+	return u.name, u.avatar, u.favID, fn, fs, fc, fcol
+}
+
+func targetMatches(articleID, matchID pgtype.Int8, c stubCommentRec) bool {
+	if articleID.Valid {
+		return c.articleID.Valid && c.articleID.Int64 == articleID.Int64
+	}
+	if matchID.Valid {
+		return c.matchID.Valid && c.matchID.Int64 == matchID.Int64
+	}
+	return false
+}
+
+func (s *stubStore) ListTopLevelComments(_ context.Context, arg db.ListTopLevelCommentsParams) ([]db.ListTopLevelCommentsRow, error) {
+	st := s.commState()
+	var matched []stubCommentRec
+	for _, c := range st.comments {
+		if !c.parentID.Valid && targetMatches(arg.ArticleID, arg.MatchID, c) {
+			matched = append(matched, c)
+		}
+	}
+	start := int(arg.PageOffset)
+	if start > len(matched) {
+		start = len(matched)
+	}
+	end := start + int(arg.PageLimit)
+	if end > len(matched) {
+		end = len(matched)
+	}
+	var rows []db.ListTopLevelCommentsRow
+	for _, c := range matched[start:end] {
+		name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+		rows = append(rows, db.ListTopLevelCommentsRow{
+			ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
+			AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+			FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+		})
+	}
+	return rows, nil
+}
+
+func (s *stubStore) ListReplies(_ context.Context, parentIds []int64) ([]db.ListRepliesRow, error) {
+	st := s.commState()
+	want := map[int64]bool{}
+	for _, id := range parentIds {
+		want[id] = true
+	}
+	var rows []db.ListRepliesRow
+	for _, c := range st.comments {
+		if c.parentID.Valid && want[c.parentID.Int64] {
+			name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+			rows = append(rows, db.ListRepliesRow{
+				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
+				AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+			})
+		}
+	}
+	return rows, nil
+}
+
+func (s *stubStore) GetCommentByID(_ context.Context, id int64) (db.GetCommentByIDRow, error) {
+	st := s.commState()
+	for _, c := range st.comments {
+		if c.id == id {
+			name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+			return db.GetCommentByIDRow{
+				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
+				AuthorID: c.authorID, ArticleID: c.articleID, MatchID: c.matchID,
+				AuthorName: name, AuthorAvatarUrl: avatar,
+				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+			}, nil
+		}
+	}
+	return db.GetCommentByIDRow{}, pgx.ErrNoRows
+}
+
+func (s *stubStore) CreateComment(_ context.Context, arg db.CreateCommentParams) (int64, error) {
+	st := s.commState()
+	st.nextCom++
+	now := pgtype.Timestamptz{Time: time.Date(2026, 12, 11, 12, 0, int(st.nextCom), 0, time.UTC), Valid: true}
+	st.comments = append(st.comments, stubCommentRec{
+		id: st.nextCom, authorID: arg.AuthorID, articleID: arg.ArticleID, matchID: arg.MatchID,
+		parentID: arg.ParentID, body: arg.Body, createdAt: now,
+	})
+	return st.nextCom, nil
+}
+
+func (s *stubStore) UpdateCommentBody(_ context.Context, arg db.UpdateCommentBodyParams) error {
+	st := s.commState()
+	for i := range st.comments {
+		if st.comments[i].id == arg.ID {
+			st.comments[i].body = arg.Body
+			st.comments[i].editedAt = pgtype.Timestamptz{Time: time.Date(2026, 12, 11, 13, 0, 0, 0, time.UTC), Valid: true}
+		}
+	}
+	return nil
+}
+
+func (s *stubStore) DeleteComment(_ context.Context, id int64) error {
+	st := s.commState()
+	keep := st.comments[:0]
+	for _, c := range st.comments {
+		if c.id == id || (c.parentID.Valid && c.parentID.Int64 == id) {
+			continue
+		}
+		keep = append(keep, c)
+	}
+	st.comments = keep
+	return nil
+}
+
+func (s *stubStore) CountReactions(_ context.Context, arg db.CountReactionsParams) (int64, error) {
+	st := s.commState()
+	var n int64
+	for _, r := range st.reactions {
+		if targetMatches(arg.ArticleID, arg.MatchID, stubCommentRec{articleID: r.articleID, matchID: r.matchID}) {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (s *stubStore) ViewerUpvoted(_ context.Context, arg db.ViewerUpvotedParams) (bool, error) {
+	st := s.commState()
+	for _, r := range st.reactions {
+		if r.userID == arg.UserID && targetMatches(arg.ArticleID, arg.MatchID, stubCommentRec{articleID: r.articleID, matchID: r.matchID}) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *stubStore) addReaction(userID int64, articleID, matchID pgtype.Int8) {
+	st := s.commState()
+	for _, r := range st.reactions {
+		if r.userID == userID && r.articleID == articleID && r.matchID == matchID {
+			return
+		}
+	}
+	st.reactions = append(st.reactions, stubReactionRec{userID: userID, articleID: articleID, matchID: matchID})
+}
+
+func (s *stubStore) removeReaction(userID int64, articleID, matchID pgtype.Int8) {
+	st := s.commState()
+	keep := st.reactions[:0]
+	for _, r := range st.reactions {
+		if r.userID == userID && r.articleID == articleID && r.matchID == matchID {
+			continue
+		}
+		keep = append(keep, r)
+	}
+	st.reactions = keep
+}
+
+func (s *stubStore) UpsertArticleReaction(_ context.Context, arg db.UpsertArticleReactionParams) error {
+	s.addReaction(arg.UserID, arg.ArticleID, pgtype.Int8{})
+	return nil
+}
+
+func (s *stubStore) UpsertMatchReaction(_ context.Context, arg db.UpsertMatchReactionParams) error {
+	s.addReaction(arg.UserID, pgtype.Int8{}, arg.MatchID)
+	return nil
+}
+
+func (s *stubStore) DeleteArticleReaction(_ context.Context, arg db.DeleteArticleReactionParams) error {
+	s.removeReaction(arg.UserID, arg.ArticleID, pgtype.Int8{})
+	return nil
+}
+
+func (s *stubStore) DeleteMatchReaction(_ context.Context, arg db.DeleteMatchReactionParams) error {
+	s.removeReaction(arg.UserID, pgtype.Int8{}, arg.MatchID)
+	return nil
 }

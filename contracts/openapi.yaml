@@ -228,6 +228,622 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/google/login:
+    get:
+      operationId: loginGoogle
+      summary: Start Google sign-in, redirecting to Google
+      tags:
+        - Auth
+      parameters:
+        - name: returnTo
+          in: query
+          description: Local path to return to after sign-in. Non-local values are ignored.
+          required: false
+          schema:
+            type: string
+            example: /articles/some-story
+      responses:
+        "302":
+          description: Redirect to Google consent
+        "503":
+          description: Sign-in is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/google/callback:
+    get:
+      operationId: googleCallback
+      summary: Google OAuth callback; sets the session cookie and redirects back
+      tags:
+        - Auth
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect back to the web app with the session cookie set
+        "400":
+          description: Missing or mismatched state, or a failed code exchange
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Google profile fetch failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Sign-in is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Clear the session cookie
+      tags:
+        - Auth
+      responses:
+        "204":
+          description: Signed out (idempotent)
+  /api/v1/auth/me:
+    get:
+      operationId: getMe
+      summary: The signed-in user, or 401 when anonymous
+      tags:
+        - Auth
+      responses:
+        "200":
+          description: The signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/me/favorite-team:
+    put:
+      operationId: setFavoriteTeam
+      summary: Set (or clear, with null) the signed-in user's favourite Team
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFavoriteTeamRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No team with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/teams:
+    get:
+      operationId: listTeams
+      summary: List the stored Teams, the favourite-team picker's vocabulary
+      tags:
+        - Matches
+      responses:
+        "200":
+          description: Every stored team, ordered by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+  /api/v1/articles/{slug}/comments:
+    get:
+      operationId: listArticleComments
+      summary: Read an Article's comment thread, oldest first, replies nested one level
+      tags:
+        - Community
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of the thread plus the Article's reaction state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentThreadResponse"
+        "400":
+          description: Invalid paging parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No article with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createArticleComment
+      summary: Post a comment (or one-level reply) on an Article; sign-in required
+      tags:
+        - Community
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: The created comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityComment"
+        "400":
+          description: Invalid body, parent shape, or Turnstile token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No article with that slug, or no such parent comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/matches/{id}/comments:
+    get:
+      operationId: listMatchComments
+      summary: Read a match's comment thread, oldest first, replies nested one level
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: One page of the thread plus the match's reaction state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentThreadResponse"
+        "400":
+          description: Invalid paging parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No match with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createMatchComment
+      summary: Post a comment (or one-level reply) on a match; sign-in required
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+      responses:
+        "201":
+          description: The created comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityComment"
+        "400":
+          description: Invalid body or parent shape
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No match with that ID, or no such parent comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/comments/{id}:
+    patch:
+      operationId: updateComment
+      summary: Edit one of the signed-in user's own comments
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCommentRequest"
+      responses:
+        "200":
+          description: The updated comment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityComment"
+        "400":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: The comment belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No comment with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteComment
+      summary: Delete one of the signed-in user's own comments (replies go with a top-level comment)
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: The comment belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No comment with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/articles/{slug}/reaction:
+    put:
+      operationId: upsertArticleReaction
+      summary: Set the viewer's upvote on an Article (idempotent)
+      tags:
+        - Community
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactionRequest"
+      responses:
+        "200":
+          description: Resulting count and viewer state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReactionState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No article with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: withdrawArticleReaction
+      summary: Withdraw the viewer's upvote on an Article (idempotent)
+      tags:
+        - Community
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactionRequest"
+      responses:
+        "200":
+          description: Resulting count and viewer state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReactionState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No article with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/matches/{id}/reaction:
+    put:
+      operationId: upsertMatchReaction
+      summary: Set the viewer's upvote on a match (idempotent)
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactionRequest"
+      responses:
+        "200":
+          description: Resulting count and viewer state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReactionState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No match with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: withdrawMatchReaction
+      summary: Withdraw the viewer's upvote on a match (idempotent)
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReactionRequest"
+      responses:
+        "200":
+          description: Resulting count and viewer state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReactionState"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No match with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthResponse:
@@ -430,6 +1046,172 @@ components:
         nextOffset:
           type: integer
           nullable: true
+    CurrentUser:
+      type: object
+      additionalProperties: false
+      description: The signed-in user, as the who-am-I read reports it.
+      required:
+        - id
+        - email
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        favoriteTeam:
+          $ref: "#/components/schemas/Team"
+          nullable: true
+    SetFavoriteTeamRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - teamId
+      properties:
+        teamId:
+          type: integer
+          format: int64
+          nullable: true
+          description: Team ID to set, or null to clear the favourite Team.
+    CommentAuthor:
+      type: object
+      additionalProperties: false
+      description: A comment's author, with their favourite Team as a badge when set.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        favoriteTeam:
+          $ref: "#/components/schemas/Team"
+          nullable: true
+    CommunityComment:
+      type: object
+      additionalProperties: false
+      description: One comment; replies nest exactly one level deep.
+      required:
+        - id
+        - body
+        - author
+        - createdAt
+        - mine
+        - replies
+      properties:
+        id:
+          type: integer
+          format: int64
+        body:
+          type: string
+        author:
+          $ref: "#/components/schemas/CommentAuthor"
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+          nullable: true
+        mine:
+          type: boolean
+          description: True when the viewer authored this comment.
+        replies:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityComment"
+    CommentThreadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - comments
+        - hasMore
+        - reactionCount
+        - viewerUpvoted
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityComment"
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+          nullable: true
+        reactionCount:
+          type: integer
+          format: int64
+          description: Upvotes on the target (Article or match) itself.
+        viewerUpvoted:
+          type: boolean
+          description: Whether the viewer has upvoted the target.
+    CreateCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: Top-level comment to reply to; omit for a top-level comment.
+        turnstileToken:
+          type: string
+          nullable: true
+          description: Turnstile token, required when bot verification is configured.
+    UpdateCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ReactionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        turnstileToken:
+          type: string
+          nullable: true
+          description: Turnstile token, required when bot verification is configured.
+    ReactionState:
+      type: object
+      additionalProperties: false
+      required:
+        - count
+        - upvoted
+      properties:
+        count:
+          type: integer
+          format: int64
+        upvoted:
+          type: boolean
     ErrorResponse:
       type: object
       additionalProperties: false
