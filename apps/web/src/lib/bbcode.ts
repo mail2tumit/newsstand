@@ -6,7 +6,6 @@
  */
 
 export const MAX_WORDS = 600;
-export const MAX_BODY_CHARS = 8000;
 export const WORDS_PER_MINUTE = 200;
 
 const THAI_BLOCK = /[\u0E00-\u0E7F]/;
@@ -104,14 +103,6 @@ export function facebookReelCanonical(raw: string): string | null {
   const video = parsed.pathname.match(/^\/([^/]+)\/videos\/([A-Za-z0-9_-]+)/);
   if (video) return `https://www.facebook.com/${video[1]}/videos/${video[2]}`;
   return null;
-}
-
-/** True when the URL points at a known short-link host (never followed). */
-export function isShortVideoLink(raw: string): boolean {
-  const url = safeUrl(raw);
-  if (!url) return false;
-  const host = new URL(url).hostname.toLowerCase();
-  return host === "vt.tiktok.com" || host === "vm.tiktok.com" || host === "fb.watch";
 }
 
 function videoEmbedHtml(
