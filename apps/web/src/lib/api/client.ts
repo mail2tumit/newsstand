@@ -8,6 +8,8 @@ export type Team = components["schemas"]["Team"];
 export type Match = components["schemas"]["Match"];
 export type MatchStatus = components["schemas"]["MatchStatus"];
 export type MatchPage = components["schemas"]["MatchListResponse"];
+export type Post = components["schemas"]["Post"];
+export type PostPage = components["schemas"]["PostListResponse"];
 
 /** How stale the feed may be, in seconds. Matches the slice's ISR window. */
 export const REVALIDATE_SECONDS = 60;
@@ -17,6 +19,9 @@ export const FEED_PAGE_SIZE = 20;
 
 /** Page size the Match Center asks for; the API caps it at 100. */
 export const MATCH_PAGE_SIZE = 20;
+
+/** Page size the Community list asks for; the API caps posts at 50. */
+export const POST_PAGE_SIZE = 20;
 
 const apiBase = () => process.env.API_INTERNAL_URL || "http://localhost:8080";
 
@@ -151,4 +156,37 @@ export async function getMatch(id: number): Promise<Match | null> {
 /** Reads every stored competition, the Match Center filter's vocabulary. */
 export function listCompetitions(): Promise<Competition[]> {
   return request<Competition[]>("/api/v1/competitions");
+}
+
+/**
+ * Reads one page of Community posts, newest first. Community pages render
+ * per request, so this fetch opts out of the ISR cache (`no-store`).
+ */
+export function listPosts({
+  limit = POST_PAGE_SIZE,
+  offset = 0,
+}: { limit?: number; offset?: number } = {}): Promise<PostPage> {
+  return requestNoStore<PostPage>("/api/v1/posts", { limit, offset });
+}
+
+/** Reads one Community post by slug, or null when no post has that slug. */
+export async function getPost(slug: string): Promise<Post | null> {
+  const response = await fetch(buildUrl(`/api/v1/posts/${encodeURIComponent(slug)}`), {
+    cache: "no-store",
+  });
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new ApiError("request for the post failed", response.status);
+  }
+  return (await response.json()) as Post;
+}
+
+async function requestNoStore<T>(path: string, params: Record<string, QueryValue> = {}): Promise<T> {
+  const response = await fetch(buildUrl(path, params), { cache: "no-store" });
+  if (!response.ok) {
+    throw new ApiError(`request to ${path} failed`, response.status);
+  }
+  return (await response.json()) as T;
 }

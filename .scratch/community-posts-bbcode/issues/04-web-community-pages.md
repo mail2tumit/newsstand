@@ -10,14 +10,16 @@
 
 **Blocked by:** 02 (posts table and read API).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The shared BBCode module renders the fixed subset safely: all text escaped, unknown/malformed tags plain text, external links open in a new tab with `noopener noreferrer nofollow`, images use `no-referrer` and lazy loading.
-- [ ] The web parser accepts and rejects the same embed URLs as the Go core (including short links) and builds iframe sources from extracted ids only.
-- [ ] `/community` lists newest posts with excerpt (BBCode stripped), author, badge, cover thumbnail, and reading time, and supports "load more".
-- [ ] `/community/[slug]` shows the full post with cover image, rendered body, embedded videos, reference link, author, date, and reading time; unknown slugs show not-found.
-- [ ] Both pages render per request (dynamic), so a newly added row appears on the next load.
-- [ ] Navigation has a Community link; the "Write a post" button links to `/community/new`.
-- [ ] Web typecheck and lint pass. No new test framework added.
+- [x] The shared BBCode module renders the fixed subset safely: all text escaped, unknown/malformed tags plain text, external links open in a new tab with `noopener noreferrer nofollow`, images use `no-referrer` and lazy loading.
+- [x] The web parser accepts and rejects the same embed URLs as the Go core (including short links) and builds iframe sources from extracted ids only.
+- [x] `/community` lists newest posts with excerpt (BBCode stripped), author, badge, cover thumbnail, and reading time, and supports "load more".
+- [x] `/community/[slug]` shows the full post with cover image, rendered body, embedded videos, reference link, author, date, and reading time; unknown slugs show not-found.
+- [x] Both pages render per request (dynamic), so a newly added row appears on the next load.
+- [x] Navigation has a Community link; the "Write a post" button links to `/community/new`.
+- [x] Web typecheck and lint pass. No new test framework added.
 
 ## Comments
+
+Resolved on `freebuff/community-posts-bbcode`. Added `lib/bbcode.ts` (mirrors the Go word-count rule and embed allowlists), `listPosts`/`getPost` reads, `/community` with load-more list, `/community/[slug]` with not-found, and the Community nav link. Typecheck and lint pass.

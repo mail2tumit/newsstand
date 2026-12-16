@@ -8,6 +8,7 @@ import { NavAuth } from "@/components/community/nav-auth";
 const LINKS = [
   { href: "/articles", label: "News" },
   { href: "/matches", label: "Match Center" },
+  { href: "/community", label: "Community" },
 ];
 
 /** The shared navigation between the news feed and the Match Center. */
