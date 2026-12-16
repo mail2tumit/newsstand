@@ -405,7 +405,7 @@ func TestCommentRateLimit(t *testing.T) {
 	_, token := seedUser(t, store, "g1", "Ada")
 
 	// Rate limit: 2/min comments.
-	router := communityRouter(t, store, WithRateLimiters(ratelimit.New(2, nil), nil))
+	router := communityRouter(t, store, WithRateLimiters(ratelimit.New(2, nil), nil, nil))
 	var rec *httptest.ResponseRecorder
 	for i := 0; i < 2; i++ {
 		rec = doReq(router, http.MethodPost, "/api/v1/articles/hello/comments", `{"body":"one more"}`, token)
@@ -438,7 +438,7 @@ func TestReactionRateLimit(t *testing.T) {
 	_, token := seedUser(t, store, "g1", "Ada")
 	// A small configured limit exercises the same bucket path as the
 	// 60/minute reaction default wired in main.
-	router := communityRouter(t, store, WithRateLimiters(nil, ratelimit.New(2, nil)))
+	router := communityRouter(t, store, WithRateLimiters(nil, ratelimit.New(2, nil), nil))
 	for i := 0; i < 2; i++ {
 		rec := doReq(router, http.MethodPut, "/api/v1/articles/hello/reaction", `{}`, token)
 		if rec.Code != http.StatusOK {

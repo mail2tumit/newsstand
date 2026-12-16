@@ -166,6 +166,22 @@ type CreateCommentRequest struct {
 	ParentId *int64 `json:"parentId"`
 }
 
+// CreatePostRequest defines model for CreatePostRequest.
+type CreatePostRequest struct {
+	// Body Raw BBCode body; max 600 words by the shared rule.
+	Body string `json:"body"`
+
+	// ImageUrl Optional cover image URL, absolute http or https.
+	ImageUrl *string `json:"imageUrl"`
+
+	// ReferenceUrl Optional source link, absolute http or https.
+	ReferenceUrl *string `json:"referenceUrl"`
+	Title        string  `json:"title"`
+
+	// TurnstileToken Turnstile token, required when bot verification is configured.
+	TurnstileToken *string `json:"turnstileToken"`
+}
+
 // CurrentUser The signed-in user, as the who-am-I read reports it.
 type CurrentUser struct {
 	AvatarUrl *string             `json:"avatarUrl"`
@@ -400,6 +416,9 @@ type UpsertMatchReactionJSONRequestBody = ReactionRequest
 // SetFavoriteTeamJSONRequestBody defines body for SetFavoriteTeam for application/json ContentType.
 type SetFavoriteTeamJSONRequestBody = SetFavoriteTeamRequest
 
+// CreatePostJSONRequestBody defines body for CreatePost for application/json ContentType.
+type CreatePostJSONRequestBody = CreatePostRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListArticles List articles for the news feed, newest first
@@ -468,6 +487,12 @@ type ServerInterface interface {
 	// ListPosts List Community posts, newest first
 	// (GET /api/v1/posts)
 	ListPosts(c *gin.Context, params ListPostsParams)
+	// CreatePost Publish a Community post in BBCode; sign-in required
+	// (POST /api/v1/posts)
+	CreatePost(c *gin.Context)
+	// DeletePost Delete one of the signed-in user's own posts
+	// (DELETE /api/v1/posts/{id})
+	DeletePost(c *gin.Context, id int64)
 	// GetPost Read one Community post by slug
 	// (GET /api/v1/posts/{slug})
 	GetPost(c *gin.Context, slug string)
@@ -1106,6 +1131,44 @@ func (siw *ServerInterfaceWrapper) ListPosts(c *gin.Context) {
 	siw.Handler.ListPosts(c, params)
 }
 
+// CreatePost operation middleware
+func (siw *ServerInterfaceWrapper) CreatePost(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreatePost(c)
+}
+
+// DeletePost operation middleware
+func (siw *ServerInterfaceWrapper) DeletePost(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePost(c, id)
+}
+
 // GetPost operation middleware
 func (siw *ServerInterfaceWrapper) GetPost(c *gin.Context) {
 
@@ -1208,5 +1271,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.WithdrawMatchReaction)
 	router.PUT(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.UpsertMatchReaction)
 	router.GET(options.BaseURL+"/api/v1/posts", wrapper.ListPosts)
+	router.POST(options.BaseURL+"/api/v1/posts", wrapper.CreatePost)
 	router.GET(options.BaseURL+"/api/v1/posts/:slug", wrapper.GetPost)
+	router.DELETE(options.BaseURL+"/api/v1/posts/:id", wrapper.DeletePost)
 }

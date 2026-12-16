@@ -881,6 +881,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createPost
+      summary: Publish a Community post in BBCode; sign-in required
+      tags:
+        - Community
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+      responses:
+        "201":
+          description: The created post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "400":
+          description: Invalid title, body, URL, or Turnstile token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Bot verification failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/posts/{slug}:
     get:
       operationId: getPost
@@ -902,6 +944,46 @@ paths:
                 $ref: "#/components/schemas/Post"
         "404":
           description: No post with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/posts/{id}:
+    delete:
+      operationId: deletePost
+      summary: Delete one of the signed-in user's own posts
+      tags:
+        - Community
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: The post belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No post with that ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Write rate limit exceeded for this IP
           content:
             application/json:
               schema:
@@ -1326,6 +1408,36 @@ components:
         nextOffset:
           type: integer
           nullable: true
+    CreatePostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - body
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: Raw BBCode body; max 600 words by the shared rule.
+        referenceUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Optional source link, absolute http or https.
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Optional cover image URL, absolute http or https.
+        turnstileToken:
+          type: string
+          nullable: true
+          description: Turnstile token, required when bot verification is configured.
     ErrorResponse:
       type: object
       additionalProperties: false

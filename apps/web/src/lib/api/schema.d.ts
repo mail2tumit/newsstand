@@ -325,7 +325,8 @@ export interface paths {
         /** List Community posts, newest first */
         get: operations["listPosts"];
         put?: never;
-        post?: never;
+        /** Publish a Community post in BBCode; sign-in required */
+        post: operations["createPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -344,6 +345,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of the signed-in user's own posts */
+        delete: operations["deletePost"];
         options?: never;
         head?: never;
         patch?: never;
@@ -551,6 +569,23 @@ export interface components {
             items: components["schemas"]["Post"][];
             hasMore: boolean;
             nextOffset?: number | null;
+        };
+        CreatePostRequest: {
+            title: string;
+            /** @description Raw BBCode body; max 600 words by the shared rule. */
+            body: string;
+            /**
+             * Format: uri
+             * @description Optional source link, absolute http or https.
+             */
+            referenceUrl?: string | null;
+            /**
+             * Format: uri
+             * @description Optional cover image URL, absolute http or https.
+             */
+            imageUrl?: string | null;
+            /** @description Turnstile token, required when bot verification is configured. */
+            turnstileToken?: string | null;
         };
         ErrorResponse: {
             /** @example not_found */
@@ -1583,6 +1618,66 @@ export interface operations {
             };
         };
     };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description The created post */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Invalid title, body, URL, or Turnstile token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bot verification failed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Write rate limit exceeded for this IP */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPost: {
         parameters: {
             query?: never;
@@ -1605,6 +1700,62 @@ export interface operations {
             };
             /** @description No post with that slug */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The post belongs to another user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No post with that ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Write rate limit exceeded for this IP */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -18,15 +18,17 @@ The handler is an imperative shell: authenticate, rate-limit, verify Turnstile, 
 
 **Blocked by:** 01 (post rules — functional core), 02 (posts table and read API).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `POST /api/v1/posts` creates a post for a signed-in user with a valid Turnstile token and returns 201 with the created post, its generated slug, `wordCount`, and `readingMinutes`.
-- [ ] Unauthenticated create returns 401; a failed or unreachable Turnstile fails closed; an exceeded post limiter returns 429 with a retry hint — all change nothing in the store.
-- [ ] Validation rejects bad title, empty body, over 600 words including Thai text, over 8000 characters, non-http(s) reference or image URLs, and body URLs outside the allowlist or short links — each with its documented error code.
-- [ ] A Thai-only title produces a slug ending in the random suffix and never falls back to the Article helper; a duplicate slug retries and succeeds.
-- [ ] `DELETE /api/v1/posts/{id}` deletes only the author's post, returns 204, is rate-limited, and is not Turnstile-gated; another user's attempt returns 403 and a missing id returns 404.
-- [ ] The post limiter is independent of the comment and reaction limiters, wired as the third argument in server setup.
-- [ ] HTTP seam tests drive the router with a fake store, fake Turnstile verifier, and a controllable limiter: create success, each validation code, auth/Turnstile/limit failures leaving the store unchanged, delete ownership boundaries, and short-link rejection. No Postgres, no network.
-- [ ] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
+- [x] `POST /api/v1/posts` creates a post for a signed-in user with a valid Turnstile token and returns 201 with the created post, its generated slug, `wordCount`, and `readingMinutes`.
+- [x] Unauthenticated create returns 401; a failed or unreachable Turnstile fails closed; an exceeded post limiter returns 429 with a retry hint — all change nothing in the store.
+- [x] Validation rejects bad title, empty body, over 600 words including Thai text, over 8000 characters, non-http(s) reference or image URLs, and body URLs outside the allowlist or short links — each with its documented error code.
+- [x] A Thai-only title produces a slug ending in the random suffix and never falls back to the Article helper; a duplicate slug retries and succeeds.
+- [x] `DELETE /api/v1/posts/{id}` deletes only the author's post, returns 204, is rate-limited, and is not Turnstile-gated; another user's attempt returns 403 and a missing id returns 404.
+- [x] The post limiter is independent of the comment and reaction limiters, wired as the third argument in server setup.
+- [x] HTTP seam tests drive the router with a fake store, fake Turnstile verifier, and a controllable limiter: create success, each validation code, auth/Turnstile/limit failures leaving the store unchanged, delete ownership boundaries, and short-link rejection. No Postgres, no network.
+- [x] Go tests, `go vet`, `gofmt`, and the build pass, with Go and TypeScript types regenerated from the contract.
 
 ## Comments
+
+Resolved on `freebuff/community-posts-bbcode`. Added POST/DELETE routes, `CreatePostRequest`, third rate limiter wired at 5/min, validation through `internal/posts`, and tests for auth, Turnstile, limiter, validation codes, slug retry, and ownership.
