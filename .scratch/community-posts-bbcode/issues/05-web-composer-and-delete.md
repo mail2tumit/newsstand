@@ -14,15 +14,17 @@
 
 **Blocked by:** 03 (create and delete post API), 04 (web shared BBCode parser and Community pages).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `/community/new` renders the Variant B split editor with the toolbar, and the preview updates from the shared BBCode module as the user types.
-- [ ] Toolbar buttons wrap the current selection or insert a placeholder, and the caret lands inside the inserted tag.
-- [ ] The word counter and reading-time estimate follow the shared rule (Thai text counts); over 600 words shows a warning and blocks publish.
-- [ ] Signed-out visitors see a sign-in prompt and cannot submit.
-- [ ] Publish sends the post with the Turnstile token, disables the button while in flight, and on success navigates to the new post page.
-- [ ] Validation errors from the API are shown; a short-link rejection tells the user to paste the full video URL.
-- [ ] The author sees a delete control on the post page; confirmed delete removes the post and returns to `/community`, cancel leaves it untouched; non-authors do not see the control.
-- [ ] Web typecheck and lint pass. No new test framework added.
+- [x] `/community/new` renders the Variant B split editor with the toolbar, and the preview updates from the shared BBCode module as the user types.
+- [x] Toolbar buttons wrap the current selection or insert a placeholder, and the caret lands inside the inserted tag.
+- [x] The word counter and reading-time estimate follow the shared rule (Thai text counts); over 600 words shows a warning and blocks publish.
+- [x] Signed-out visitors see a sign-in prompt and cannot submit.
+- [x] Publish sends the post with the Turnstile token, disables the button while in flight, and on success navigates to the new post page.
+- [x] Validation errors from the API are shown; a short-link rejection tells the user to paste the full video URL.
+- [x] The author sees a delete control on the post page; confirmed delete removes the post and returns to `/community`, cancel leaves it untouched; non-authors do not see the control.
+- [x] Web typecheck and lint pass. No new test framework added.
 
 ## Comments
+
+Resolved on `freebuff/community-posts-bbcode`. Added `/community/new` with the Variant B split editor, toolbar, live Thai-aware counter, 600-word block, Turnstile-gated create, and the author-only delete control with inline confirmation on the post page. Typecheck and lint pass.

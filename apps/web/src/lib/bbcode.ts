@@ -140,6 +140,11 @@ export function stripBbcode(source: string): string {
   return source.replace(/\[[^\]]*\]/g, " ");
 }
 
+/** True when the body contains at least one video embed tag. */
+export function hasVideoEmbed(source: string): boolean {
+  return /\[(youtube|tiktok|reel)\][^\[\]]+\[\/\1\]/i.test(source);
+}
+
 /**
  * The shared word-count rule: whitespace tokens with at least one non-Thai
  * letter or digit count as one word each; Thai base characters count as

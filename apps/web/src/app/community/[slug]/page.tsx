@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AuthorBadge } from "@/components/community/author-badge";
+import { PostOwnerActions } from "@/components/community/post-owner-actions";
 import { getPost } from "@/lib/api/client";
 import { formatPublished } from "@/lib/articles";
-import { renderBbcode, stripBbcode } from "@/lib/bbcode";
+import { hasVideoEmbed, renderBbcode, stripBbcode } from "@/lib/bbcode";
 
 // Post pages render per request so a just-published slug never 404s and a
 // deleted post disappears immediately.
@@ -78,6 +79,12 @@ export default async function PostPage({ params }: PostPageProps) {
           dangerouslySetInnerHTML={{ __html: renderBbcode(post.body) }}
         />
 
+        {hasVideoEmbed(post.body) ? (
+          <p className="text-xs text-slate-500">
+            Video embeds load from YouTube, TikTok, or Facebook, which may set cookies.
+          </p>
+        ) : null}
+
         {post.referenceUrl ? (
           <p className="border-t border-slate-100 pt-4 text-sm">
             <a
@@ -91,6 +98,8 @@ export default async function PostPage({ params }: PostPageProps) {
           </p>
         ) : null}
       </article>
+
+      <PostOwnerActions postId={post.id} authorId={post.author.id} />
     </main>
   );
 }
