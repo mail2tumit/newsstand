@@ -315,6 +315,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Community posts, newest first */
+        get: operations["listPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one Community post by slug */
+        get: operations["getPost"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -437,7 +471,7 @@ export interface components {
              */
             teamId: number | null;
         };
-        /** @description A comment's author, with their favourite Team as a badge when set. */
+        /** @description A comment's or post's author, with their favourite Team as a badge when set. */
         CommentAuthor: {
             /** Format: int64 */
             id: number;
@@ -491,6 +525,32 @@ export interface components {
             /** Format: int64 */
             count: number;
             upvoted: boolean;
+        };
+        /** @description One reader-written Community post. The body is raw BBCode; wordCount and readingMinutes are computed by the API. */
+        Post: {
+            /** Format: int64 */
+            id: number;
+            /** @example derby-day-from-the-kop-a3f9k2 */
+            slug: string;
+            title: string;
+            /** @description Raw BBCode body. */
+            body: string;
+            author: components["schemas"]["CommentAuthor"];
+            /** Format: uri */
+            referenceUrl?: string | null;
+            /** Format: uri */
+            imageUrl?: string | null;
+            /** @description Word count by the shared rule (Thai base characters / 4 + other tokens). */
+            wordCount: number;
+            /** @description max(1, ceil(wordCount / 200)) for a non-empty body. */
+            readingMinutes: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PostListResponse: {
+            items: components["schemas"]["Post"][];
+            hasMore: boolean;
+            nextOffset?: number | null;
         };
         ErrorResponse: {
             /** @example not_found */
@@ -1480,6 +1540,71 @@ export interface operations {
             };
             /** @description Write rate limit exceeded for this IP */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPosts: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: number;
+                /** @description Number of posts to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of posts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostListResponse"];
+                };
+            };
+            /** @description Invalid paging parameters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post with its author and rendered-time metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description No post with that slug */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

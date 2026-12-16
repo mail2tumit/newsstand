@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/tumit/newsstand/apps/api/internal/api"
 	"github.com/tumit/newsstand/apps/api/internal/db"
@@ -44,8 +45,10 @@ type stubStore struct {
 	matchErr error
 	matchID  int64
 
-	comm  *communityStubState
-	teams []db.ListTeamsRow
+	comm          *communityStubState
+	teams         []db.ListTeamsRow
+	postConflicts int
+	seededPosts   bool
 }
 
 func (s *stubStore) PingDB(_ context.Context) (int32, error) {
@@ -814,13 +817,26 @@ type stubReactionRec struct {
 	matchID   pgtype.Int8
 }
 
+type stubPostRec struct {
+	id           int64
+	authorID     int64
+	slug         string
+	title        string
+	body         string
+	referenceURL pgtype.Text
+	imageURL     pgtype.Text
+	createdAt    pgtype.Timestamptz
+}
+
 type communityStubState struct {
 	usersByID  map[int64]*stubUserRec
 	usersBySub map[string]*stubUserRec
 	comments   []stubCommentRec
 	reactions  []stubReactionRec
+	posts      []stubPostRec
 	nextUser   int64
 	nextCom    int64
+	nextPost   int64
 }
 
 func (s *stubStore) commState() *communityStubState {
@@ -1081,5 +1097,110 @@ func (s *stubStore) DeleteArticleReaction(_ context.Context, arg db.DeleteArticl
 
 func (s *stubStore) DeleteMatchReaction(_ context.Context, arg db.DeleteMatchReactionParams) error {
 	s.removeReaction(arg.UserID, pgtype.Int8{}, arg.MatchID)
+	return nil
+}
+
+// --- Posts stub state ---
+
+func (s *stubStore) postAuthorFields(p stubPostRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
+	return s.commentAuthorFields(stubCommentRec{authorID: p.authorID})
+}
+
+func (s *stubStore) ListPosts(_ context.Context, arg db.ListPostsParams) ([]db.ListPostsRow, error) {
+	st := s.commState()
+	var matched []stubPostRec
+	for i := len(st.posts) - 1; i >= 0; i-- {
+		matched = append(matched, st.posts[i])
+	}
+	start := int(arg.PageOffset)
+	if start > len(matched) {
+		start = len(matched)
+	}
+	end := start + int(arg.PageLimit)
+	if end > len(matched) {
+		end = len(matched)
+	}
+	var rows []db.ListPostsRow
+	for _, p := range matched[start:end] {
+		name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+		rows = append(rows, db.ListPostsRow{
+			ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
+			ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
+			AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+			FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+		})
+	}
+	return rows, nil
+}
+
+func (s *stubStore) GetPostBySlug(_ context.Context, slug string) (db.GetPostBySlugRow, error) {
+	st := s.commState()
+	if s.seededPosts && len(st.posts) == 0 {
+		st.usersByID[1] = &stubUserRec{id: 1, name: "Ada", email: "ada@example.com"}
+		st.posts = append(st.posts, stubPostRec{
+			id: 1, authorID: 1, slug: "derby-day-a3f9k2", title: "Derby day", body: "hello there",
+			createdAt: pgtype.Timestamptz{Time: time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC), Valid: true},
+		})
+	}
+	for _, p := range st.posts {
+		if p.slug == slug {
+			name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+			return db.GetPostBySlugRow{
+				ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
+				ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
+				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+			}, nil
+		}
+	}
+	return db.GetPostBySlugRow{}, pgx.ErrNoRows
+}
+
+func (s *stubStore) GetPostByID(_ context.Context, id int64) (db.GetPostByIDRow, error) {
+	st := s.commState()
+	for _, p := range st.posts {
+		if p.id == id {
+			name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+			return db.GetPostByIDRow{
+				ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
+				ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
+				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
+			}, nil
+		}
+	}
+	return db.GetPostByIDRow{}, pgx.ErrNoRows
+}
+
+func (s *stubStore) CreatePost(_ context.Context, arg db.CreatePostParams) (int64, error) {
+	st := s.commState()
+	if s.postConflicts > 0 {
+		s.postConflicts--
+		return 0, &pgconn.PgError{Code: "23505", Message: "duplicate slug"}
+	}
+	for _, p := range st.posts {
+		if p.slug == arg.Slug {
+			return 0, &pgconn.PgError{Code: "23505", Message: "duplicate slug"}
+		}
+	}
+	st.nextPost++
+	now := pgtype.Timestamptz{Time: time.Date(2026, 12, 17, 9, 0, int(st.nextPost), 0, time.UTC), Valid: true}
+	st.posts = append(st.posts, stubPostRec{
+		id: st.nextPost, authorID: arg.AuthorID, slug: arg.Slug, title: arg.Title, body: arg.Body,
+		referenceURL: arg.ReferenceUrl, imageURL: arg.ImageUrl, createdAt: now,
+	})
+	return st.nextPost, nil
+}
+
+func (s *stubStore) DeletePost(_ context.Context, id int64) error {
+	st := s.commState()
+	keep := st.posts[:0]
+	for _, p := range st.posts {
+		if p.id == id {
+			continue
+		}
+		keep = append(keep, p)
+	}
+	st.posts = keep
 	return nil
 }

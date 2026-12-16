@@ -65,12 +65,22 @@ type CommunityStore interface {
 	DeleteMatchReaction(ctx context.Context, arg db.DeleteMatchReactionParams) error
 }
 
+// PostStore reads and writes Community posts.
+type PostStore interface {
+	ListPosts(ctx context.Context, arg db.ListPostsParams) ([]db.ListPostsRow, error)
+	GetPostBySlug(ctx context.Context, slug string) (db.GetPostBySlugRow, error)
+	GetPostByID(ctx context.Context, id int64) (db.GetPostByIDRow, error)
+	CreatePost(ctx context.Context, arg db.CreatePostParams) (int64, error)
+	DeletePost(ctx context.Context, id int64) error
+}
+
 // Store is everything the HTTP layer needs from the database.
 type Store interface {
 	DBPinger
 	ArticleStore
 	MatchStore
 	CommunityStore
+	PostStore
 }
 
 // Handler implements the OpenAPI-generated ServerInterface.

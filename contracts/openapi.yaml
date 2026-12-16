@@ -844,6 +844,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/posts:
+    get:
+      operationId: listPosts
+      summary: List Community posts, newest first
+      tags:
+        - Community
+      parameters:
+        - name: limit
+          in: query
+          description: Page size.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          description: Number of posts to skip.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: A page of posts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostListResponse"
+        "400":
+          description: Invalid paging parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/posts/{slug}:
+    get:
+      operationId: getPost
+      summary: Read one Community post by slug
+      tags:
+        - Community
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The post with its author and rendered-time metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "404":
+          description: No post with that slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthResponse:
@@ -1084,7 +1146,7 @@ components:
     CommentAuthor:
       type: object
       additionalProperties: false
-      description: A comment's author, with their favourite Team as a badge when set.
+      description: A comment's or post's author, with their favourite Team as a badge when set.
       required:
         - id
         - name
@@ -1204,6 +1266,66 @@ components:
           format: int64
         upvoted:
           type: boolean
+    Post:
+      type: object
+      additionalProperties: false
+      description: One reader-written Community post. The body is raw BBCode; wordCount and readingMinutes are computed by the API.
+      required:
+        - id
+        - slug
+        - title
+        - body
+        - author
+        - wordCount
+        - readingMinutes
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        slug:
+          type: string
+          example: derby-day-from-the-kop-a3f9k2
+        title:
+          type: string
+        body:
+          type: string
+          description: Raw BBCode body.
+        author:
+          $ref: "#/components/schemas/CommentAuthor"
+        referenceUrl:
+          type: string
+          format: uri
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+          nullable: true
+        wordCount:
+          type: integer
+          description: Word count by the shared rule (Thai base characters / 4 + other tokens).
+        readingMinutes:
+          type: integer
+          description: max(1, ceil(wordCount / 200)) for a non-empty body.
+        createdAt:
+          type: string
+          format: date-time
+    PostListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Post"
+        hasMore:
+          type: boolean
+        nextOffset:
+          type: integer
+          nullable: true
     ErrorResponse:
       type: object
       additionalProperties: false
