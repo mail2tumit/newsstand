@@ -49,6 +49,14 @@ run = "go run ./cmd/worker"
 description = "Run Next.js dev server locally"
 run = "pnpm --filter @newsstand/web dev"
 
+[tasks.dev]
+description = "Start local dev stack: DB, migrations, API, worker and web"
+run = [
+  { task = "db:up" },
+  { task = "db:migrate" },
+  { tasks = ["api", "worker", "web"] },
+]
+
 [tasks."test:api"]
 description = "Run Go API tests"
 dir = "apps/api"
