@@ -28,3 +28,5 @@
 ## Comments
 
 Resolved on `freebuff/community-posts-bbcode`. Added `/community/new` with the Variant B split editor, toolbar, live Thai-aware counter, 600-word block, Turnstile-gated create, and the author-only delete control with inline confirmation on the post page. Typecheck and lint pass.
+
+Rebased onto main after PR #12 removed Turnstile. The composer no longer renders the widget or sends a token.

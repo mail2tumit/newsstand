@@ -32,3 +32,5 @@ The handler is an imperative shell: authenticate, rate-limit, verify Turnstile, 
 ## Comments
 
 Resolved on `freebuff/community-posts-bbcode`. Added POST/DELETE routes, `CreatePostRequest`, third rate limiter wired at 5/min, validation through `internal/posts`, and tests for auth, Turnstile, limiter, validation codes, slug retry, and ownership.
+
+Rebased onto main after PR #12 removed Turnstile from community writes. Posts now match Comments: session check and post rate limiter only, no Turnstile token in the request or UI.

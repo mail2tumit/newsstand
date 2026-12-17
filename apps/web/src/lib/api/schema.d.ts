@@ -584,8 +584,6 @@ export interface components {
              * @description Optional cover image URL, absolute http or https.
              */
             imageUrl?: string | null;
-            /** @description Turnstile token, required when bot verification is configured. */
-            turnstileToken?: string | null;
         };
         ErrorResponse: {
             /** @example not_found */
@@ -1640,7 +1638,7 @@ export interface operations {
                     "application/json": components["schemas"]["Post"];
                 };
             };
-            /** @description Invalid title, body, URL, or Turnstile token */
+            /** @description Invalid title, body, or URL */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1651,15 +1649,6 @@ export interface operations {
             };
             /** @description No valid session */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Bot verification failed */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -47,8 +47,8 @@ func validateOptionalPostURL(raw *string) (pgtype.Text, bool) {
 }
 
 // CreatePost publishes a post (POST /api/v1/posts). The handler is a thin
-// shell: it gates the write, delegates the rules to internal/posts, and only
-// then touches the store.
+// shell: it checks the session and limiter, delegates the rules to
+// internal/posts, and only then touches the store.
 func (h *Handler) CreatePost(c *gin.Context) {
 	userID, ok := h.requireUser(c)
 	if !ok {
@@ -96,7 +96,7 @@ func (h *Handler) CreatePost(c *gin.Context) {
 		return
 	}
 
-	if !h.gateWrite(c, h.postLimiter, req.TurnstileToken) {
+	if !h.gateRateLimit(c, h.postLimiter) {
 		return
 	}
 
@@ -145,7 +145,7 @@ func (h *Handler) CreatePost(c *gin.Context) {
 }
 
 // DeletePost removes the viewer's own post (DELETE /api/v1/posts/{id}).
-// Deletes are rate-limited but not Turnstile-gated, matching comment deletion.
+// Deletes are rate-limited, matching comment deletion.
 func (h *Handler) DeletePost(c *gin.Context, id int64) {
 	userID, ok := h.requireUser(c)
 	if !ok {

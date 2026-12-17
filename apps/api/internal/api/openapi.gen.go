@@ -177,9 +177,6 @@ type CreatePostRequest struct {
 	// ReferenceUrl Optional source link, absolute http or https.
 	ReferenceUrl *string `json:"referenceUrl"`
 	Title        string  `json:"title"`
-
-	// TurnstileToken Turnstile token, required when bot verification is configured.
-	TurnstileToken *string `json:"turnstileToken"`
 }
 
 // CurrentUser The signed-in user, as the who-am-I read reports it.

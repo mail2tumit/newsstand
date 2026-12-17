@@ -177,7 +177,7 @@ export function listPostsPage({
   return communityRequest<PostPage>(`/api/v1/posts?${params}`);
 }
 
-/** Publishes a post. Requires a session; carries the Turnstile token when set. */
+/** Publishes a post. Requires a session. */
 export function createPost(body: CreatePostRequest): Promise<Post> {
   return communityRequest<Post>("/api/v1/posts", {
     method: "POST",

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -277,36 +278,13 @@ func TestCreatePostSlugRetry(t *testing.T) {
 	}
 }
 
-func TestCreatePostBotDefenseAndLimiter(t *testing.T) {
-	store := &stubStore{}
-	_, token := seedUser(t, store, "g1", "Ada")
-
-	// Turnstile configured: missing token rejected, good token accepted.
-	router := communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{}))
-	rec := doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"Spam","body":"spam"}`, token)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("bad turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-	if postCount(store) != 0 {
-		t.Fatalf("rejected turnstile stored a post")
-	}
-	rec = doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"Real","body":"real","turnstileToken":"good"}`, token)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("good turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-
-	// Verifier unavailable fails closed.
-	router = communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{err: auth.ErrTurnstileUnavailable}))
-	rec = doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"X","body":"x","turnstileToken":"good"}`, token)
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("unavailable turnstile = %d body %s", rec.Code, rec.Body.String())
-	}
-
+func TestCreatePostLimiter(t *testing.T) {
 	// Post limiter: 2/min; the third create and any delete are rejected.
 	limited := &stubStore{}
 	_, token2 := seedUser(t, limited, "g1", "Ada")
-	router = communityRouter(t, limited, WithRateLimiters(nil, nil, ratelimit.New(2, nil)))
+	router := communityRouter(t, limited, WithRateLimiters(nil, nil, ratelimit.New(2, nil)))
 	var firstID int64
+	var rec *httptest.ResponseRecorder
 	for i := 0; i < 2; i++ {
 		rec = doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"Post","body":"one more"}`, token2)
 		if rec.Code != http.StatusCreated {
@@ -346,11 +324,11 @@ func TestCreatePostBotDefenseAndLimiter(t *testing.T) {
 
 func TestDeletePostOwnership(t *testing.T) {
 	store := &stubStore{}
-	router := communityRouter(t, store, WithTurnstileVerifier(fakeTurnstile{}))
+	router := communityRouter(t, store)
 	_, token1 := seedUser(t, store, "g1", "Ada")
 	_, token2 := seedUser(t, store, "g2", "Bob")
 
-	rec := doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"Mine","body":"hello","turnstileToken":"good"}`, token1)
+	rec := doReq(router, http.MethodPost, "/api/v1/posts", `{"title":"Mine","body":"hello"}`, token1)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create = %d body %s", rec.Code, rec.Body.String())
 	}
@@ -374,7 +352,7 @@ func TestDeletePostOwnership(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("missing delete = %d body %s", rec.Code, rec.Body.String())
 	}
-	// Owner deletes without a Turnstile token; the post disappears.
+	// Owner deletes; the post disappears.
 	rec = doReq(router, http.MethodDelete, "/api/v1/posts/"+itoa(post.Id), "", token1)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("owner delete = %d body %s", rec.Code, rec.Body.String())

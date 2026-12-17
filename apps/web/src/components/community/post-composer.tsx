@@ -17,7 +17,6 @@ import {
 } from "@/lib/bbcode";
 import { CommunityScope } from "./community-scope";
 import { MutationError, SignInPrompt } from "./mutation-error";
-import { TurnstileWidget, turnstileEnabled, type TurnstileHandle } from "./turnstile-widget";
 import { useCurrentUser } from "./use-current-user";
 
 const RETURN_TO = "/community/new";
@@ -28,12 +27,9 @@ function ComposerForm({ user }: { user: CurrentUser }) {
   const [body, setBody] = useState("");
   const [referenceUrl, setReferenceUrl] = useState("");
   const [imageUrl, setImageUrl] = useState("");
-  const [token, setToken] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"source" | "preview">("source");
   const [localError, setLocalError] = useState<string | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const widgetRef = useRef<TurnstileHandle>(null);
-  const needsToken = turnstileEnabled();
 
   const words = useMemo(() => countWords(body), [body]);
   const minutes = readingMinutes(words);
@@ -75,10 +71,6 @@ function ComposerForm({ user }: { user: CurrentUser }) {
       setLocalError(`Trim the post to ${MAX_WORDS} words or fewer before publishing.`);
       return;
     }
-    if (needsToken && !token) {
-      setLocalError("Please complete the bot check, then publish again.");
-      return;
-    }
     setLocalError(null);
     create.mutate(
       {
@@ -86,15 +78,10 @@ function ComposerForm({ user }: { user: CurrentUser }) {
         body: body.trim(),
         referenceUrl: referenceUrl.trim() || null,
         imageUrl: imageUrl.trim() || null,
-        turnstileToken: token,
       },
       {
         onSuccess: (post) => {
           router.push(`/community/${post.slug}`);
-        },
-        onError: () => {
-          // Keep the draft untouched so none of the reader's text is lost.
-          widgetRef.current?.reset();
         },
       },
     );
@@ -252,7 +239,6 @@ function ComposerForm({ user }: { user: CurrentUser }) {
         </section>
       </div>
 
-      <TurnstileWidget ref={widgetRef} onTokenChange={setToken} />
       {localError ? (
         <p role="alert" className="text-sm text-red-700">{localError}</p>
       ) : (
