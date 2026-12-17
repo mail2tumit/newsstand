@@ -8,6 +8,9 @@ export type CreateCommentRequest = components["schemas"]["CreateCommentRequest"]
 export type UpdateCommentRequest = components["schemas"]["UpdateCommentRequest"];
 export type ReactionState = components["schemas"]["ReactionState"];
 export type ErrorResponse = components["schemas"]["ErrorResponse"];
+export type Post = components["schemas"]["Post"];
+export type PostPage = components["schemas"]["PostListResponse"];
+export type CreatePostRequest = components["schemas"]["CreatePostRequest"];
 
 /**
  * A community target: an Article by slug, or a match by ID. The community
@@ -163,4 +166,26 @@ export type Team = components["schemas"]["Team"];
 
 export function listTeams(): Promise<Team[]> {
   return communityRequest<Team[]>("/api/v1/teams");
+}
+
+/** Reads one page of posts through the browser's same-origin rewrite. */
+export function listPostsPage({
+  limit = 20,
+  offset = 0,
+}: { limit?: number; offset?: number } = {}): Promise<PostPage> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return communityRequest<PostPage>(`/api/v1/posts?${params}`);
+}
+
+/** Publishes a post. Requires a session. */
+export function createPost(body: CreatePostRequest): Promise<Post> {
+  return communityRequest<Post>("/api/v1/posts", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** Deletes one of the signed-in user's own posts. */
+export function deletePost(postId: number): Promise<void> {
+  return communityRequest<void>(`/api/v1/posts/${postId}`, { method: "DELETE" });
 }

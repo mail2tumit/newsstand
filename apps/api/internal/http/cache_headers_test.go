@@ -49,6 +49,8 @@ func TestCacheControlPublicRoutes(t *testing.T) {
 		{name: "match list", store: &stubStore{}, path: "/api/v1/matches"},
 		{name: "match detail", store: &stubStore{match: sampleGetMatchRow(7)}, path: "/api/v1/matches/7"},
 		{name: "teams", store: &stubStore{}, path: "/api/v1/teams"},
+		{name: "post list", store: &stubStore{}, path: "/api/v1/posts"},
+		{name: "post detail", store: &stubStore{seededPosts: true}, path: "/api/v1/posts/derby-day-a3f9k2"},
 	}
 
 	for _, tc := range tests {
@@ -286,6 +288,8 @@ func TestCacheControlErrorsAreNeverPublic(t *testing.T) {
 		{name: "sources 500", store: &stubStore{sourcesErr: errors.New("boom")}, path: "/api/v1/sources", wantCode: http.StatusInternalServerError},
 		{name: "competitions 500", store: &stubStore{competitionsErr: errors.New("boom")}, path: "/api/v1/competitions", wantCode: http.StatusInternalServerError},
 		{name: "matches 500", store: &stubStore{matchesErr: errors.New("boom")}, path: "/api/v1/matches", wantCode: http.StatusInternalServerError},
+		{name: "post 404", store: &stubStore{}, path: "/api/v1/posts/nope", wantCode: http.StatusNotFound},
+		{name: "post invalid paging", store: &stubStore{}, path: "/api/v1/posts?limit=0", wantCode: http.StatusBadRequest},
 	}
 
 	for _, tc := range tests {

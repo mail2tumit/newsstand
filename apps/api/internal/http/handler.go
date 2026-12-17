@@ -65,12 +65,22 @@ type CommunityStore interface {
 	DeleteMatchReaction(ctx context.Context, arg db.DeleteMatchReactionParams) error
 }
 
+// PostStore reads and writes Community posts.
+type PostStore interface {
+	ListPosts(ctx context.Context, arg db.ListPostsParams) ([]db.ListPostsRow, error)
+	GetPostBySlug(ctx context.Context, slug string) (db.GetPostBySlugRow, error)
+	GetPostByID(ctx context.Context, id int64) (db.GetPostByIDRow, error)
+	CreatePost(ctx context.Context, arg db.CreatePostParams) (int64, error)
+	DeletePost(ctx context.Context, id int64) error
+}
+
 // Store is everything the HTTP layer needs from the database.
 type Store interface {
 	DBPinger
 	ArticleStore
 	MatchStore
 	CommunityStore
+	PostStore
 }
 
 // Handler implements the OpenAPI-generated ServerInterface.
@@ -89,6 +99,7 @@ type Handler struct {
 	webOrigin       string
 	commentLimiter  *ratelimit.Limiter
 	reactionLimiter *ratelimit.Limiter
+	postLimiter     *ratelimit.Limiter
 	stateFunc       func() string
 }
 
@@ -124,11 +135,14 @@ func WithSecureCookie(secure bool) Option {
 	return func(h *Handler) { h.secureCookie = secure }
 }
 
-// WithRateLimiters installs the per-IP write limiters (either may be nil).
-func WithRateLimiters(comments, reactions *ratelimit.Limiter) Option {
+// WithRateLimiters installs the per-IP write limiters (any may be nil).
+// Each write class has its own bucket so post traffic never spends the
+// comment or reaction budget.
+func WithRateLimiters(comments, reactions, posts *ratelimit.Limiter) Option {
 	return func(h *Handler) {
 		h.commentLimiter = comments
 		h.reactionLimiter = reactions
+		h.postLimiter = posts
 	}
 }
 

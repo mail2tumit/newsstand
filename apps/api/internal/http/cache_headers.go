@@ -16,9 +16,10 @@ const (
 )
 
 // publicCacheableRoutes are Gin FullPath patterns for the GET reads a
-// shared cache may store: articles, sources, competitions, matches, and
-// teams. Comment threads are deliberately absent — they resolve the
-// viewer's mine/upvoted/badge state, so they are never publicly cacheable.
+// shared cache may store: articles, sources, competitions, matches, teams,
+// and Community posts. Comment threads are deliberately absent — they
+// resolve the viewer's mine/upvoted/badge state, so they are never publicly
+// cacheable. Posts carry no viewer-specific field, so they are safe here.
 var publicCacheableRoutes = map[string]bool{
 	"/api/v1/articles":       true,
 	"/api/v1/articles/:slug": true,
@@ -27,6 +28,8 @@ var publicCacheableRoutes = map[string]bool{
 	"/api/v1/matches":        true,
 	"/api/v1/matches/:id":    true,
 	"/api/v1/teams":          true,
+	"/api/v1/posts":          true,
+	"/api/v1/posts/:slug":    true,
 }
 
 // cacheControlMiddleware stamps each response with the Cache-Control

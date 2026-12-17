@@ -66,6 +66,18 @@ type Match struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Post struct {
+	ID           int64              `json:"id"`
+	AuthorID     int64              `json:"author_id"`
+	Slug         string             `json:"slug"`
+	Title        string             `json:"title"`
+	Body         string             `json:"body"`
+	ReferenceUrl pgtype.Text        `json:"reference_url"`
+	ImageUrl     pgtype.Text        `json:"image_url"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Reaction struct {
 	ID        int64              `json:"id"`
 	UserID    int64              `json:"user_id"`

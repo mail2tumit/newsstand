@@ -105,7 +105,7 @@ type ArticleListResponse struct {
 	NextOffset *int      `json:"nextOffset"`
 }
 
-// CommentAuthor A comment's author, with their favourite Team as a badge when set.
+// CommentAuthor A comment's or post's author, with their favourite Team as a badge when set.
 type CommentAuthor struct {
 	AvatarUrl *string `json:"avatarUrl"`
 
@@ -130,7 +130,7 @@ type CommentThreadResponse struct {
 
 // CommunityComment One comment; replies nest exactly one level deep.
 type CommunityComment struct {
-	// Author A comment's author, with their favourite Team as a badge when set.
+	// Author A comment's or post's author, with their favourite Team as a badge when set.
 	Author    CommentAuthor `json:"author"`
 	Body      string        `json:"body"`
 	CreatedAt time.Time     `json:"createdAt"`
@@ -164,6 +164,19 @@ type CreateCommentRequest struct {
 
 	// ParentId Top-level comment to reply to; omit for a top-level comment.
 	ParentId *int64 `json:"parentId"`
+}
+
+// CreatePostRequest defines model for CreatePostRequest.
+type CreatePostRequest struct {
+	// Body Raw BBCode body; max 600 words by the shared rule.
+	Body string `json:"body"`
+
+	// ImageUrl Optional cover image URL, absolute http or https.
+	ImageUrl *string `json:"imageUrl"`
+
+	// ReferenceUrl Optional source link, absolute http or https.
+	ReferenceUrl *string `json:"referenceUrl"`
+	Title        string  `json:"title"`
 }
 
 // CurrentUser The signed-in user, as the who-am-I read reports it.
@@ -229,6 +242,36 @@ type MatchListResponse struct {
 
 // MatchStatus The stored match state. Provider statuses are mapped onto these five.
 type MatchStatus string
+
+// Post One reader-written Community post. The body is raw BBCode; wordCount and readingMinutes are computed by the API.
+type Post struct {
+	// Author A comment's or post's author, with their favourite Team as a badge when set.
+	Author CommentAuthor `json:"author"`
+
+	// Body Raw BBCode body.
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        int64     `json:"id"`
+	ImageUrl  *string   `json:"imageUrl"`
+
+	// ReadingMinutes max(1, ceil(wordCount / 200)) for a non-empty body.
+	ReadingMinutes int     `json:"readingMinutes"`
+	ReferenceUrl   *string `json:"referenceUrl"`
+
+	// Slug Example: derby-day-from-the-kop-a3f9k2
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+
+	// WordCount Word count by the shared rule (Thai base characters / 4 + other tokens).
+	WordCount int `json:"wordCount"`
+}
+
+// PostListResponse defines model for PostListResponse.
+type PostListResponse struct {
+	HasMore    bool   `json:"hasMore"`
+	Items      []Post `json:"items"`
+	NextOffset *int   `json:"nextOffset"`
+}
 
 // ReactionRequest Empty body; kept for forward compatibility.
 type ReactionRequest = map[string]any
@@ -337,6 +380,15 @@ type ListMatchCommentsParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListPostsParams defines parameters for ListPosts.
+type ListPostsParams struct {
+	// Limit Page size.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Number of posts to skip.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // CreateArticleCommentJSONRequestBody defines body for CreateArticleComment for application/json ContentType.
 type CreateArticleCommentJSONRequestBody = CreateCommentRequest
 
@@ -360,6 +412,9 @@ type UpsertMatchReactionJSONRequestBody = ReactionRequest
 
 // SetFavoriteTeamJSONRequestBody defines body for SetFavoriteTeam for application/json ContentType.
 type SetFavoriteTeamJSONRequestBody = SetFavoriteTeamRequest
+
+// CreatePostJSONRequestBody defines body for CreatePost for application/json ContentType.
+type CreatePostJSONRequestBody = CreatePostRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -426,6 +481,18 @@ type ServerInterface interface {
 	// SetFavoriteTeam Set (or clear, with null) the signed-in user's favourite Team
 	// (PUT /api/v1/me/favorite-team)
 	SetFavoriteTeam(c *gin.Context)
+	// ListPosts List Community posts, newest first
+	// (GET /api/v1/posts)
+	ListPosts(c *gin.Context, params ListPostsParams)
+	// CreatePost Publish a Community post in BBCode; sign-in required
+	// (POST /api/v1/posts)
+	CreatePost(c *gin.Context)
+	// DeletePost Delete one of the signed-in user's own posts
+	// (DELETE /api/v1/posts/{id})
+	DeletePost(c *gin.Context, id int64)
+	// GetPost Read one Community post by slug
+	// (GET /api/v1/posts/{slug})
+	GetPost(c *gin.Context, slug string)
 	// ListSources List the configured outlets, which is the outlet filter's vocabulary
 	// (GET /api/v1/sources)
 	ListSources(c *gin.Context)
@@ -1026,6 +1093,104 @@ func (siw *ServerInterfaceWrapper) SetFavoriteTeam(c *gin.Context) {
 	siw.Handler.SetFavoriteTeam(c)
 }
 
+// ListPosts operation middleware
+func (siw *ServerInterfaceWrapper) ListPosts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPostsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", c.Request.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter offset: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListPosts(c, params)
+}
+
+// CreatePost operation middleware
+func (siw *ServerInterfaceWrapper) CreatePost(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CreatePost(c)
+}
+
+// DeletePost operation middleware
+func (siw *ServerInterfaceWrapper) DeletePost(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePost(c, id)
+}
+
+// GetPost operation middleware
+func (siw *ServerInterfaceWrapper) GetPost(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", c.Param("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter slug: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPost(c, slug)
+}
+
 // ListSources operation middleware
 func (siw *ServerInterfaceWrapper) ListSources(c *gin.Context) {
 
@@ -1102,4 +1267,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/api/v1/articles/:slug/reaction", wrapper.UpsertArticleReaction)
 	router.DELETE(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.WithdrawMatchReaction)
 	router.PUT(options.BaseURL+"/api/v1/matches/:id/reaction", wrapper.UpsertMatchReaction)
+	router.GET(options.BaseURL+"/api/v1/posts", wrapper.ListPosts)
+	router.POST(options.BaseURL+"/api/v1/posts", wrapper.CreatePost)
+	router.GET(options.BaseURL+"/api/v1/posts/:slug", wrapper.GetPost)
+	router.DELETE(options.BaseURL+"/api/v1/posts/:id", wrapper.DeletePost)
 }
