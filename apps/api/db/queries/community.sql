@@ -3,10 +3,14 @@ INSERT INTO users (google_subject, email, display_name, avatar_url)
 VALUES (sqlc.arg('google_subject'), sqlc.arg('email'), sqlc.arg('display_name'), sqlc.narg('avatar_url'))
 ON CONFLICT (google_subject) DO UPDATE SET
     email = EXCLUDED.email,
-    display_name = EXCLUDED.display_name,
     avatar_url = EXCLUDED.avatar_url,
     updated_at = NOW()
 RETURNING id;
+
+-- name: SetDisplayName :exec
+UPDATE users
+SET display_name = sqlc.arg('display_name'), updated_at = NOW()
+WHERE id = sqlc.arg('id');
 
 -- name: GetUserByID :one
 SELECT

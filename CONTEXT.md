@@ -32,7 +32,7 @@ The publication a Source belongs to, as readers know it (BBC Sport, ESPN, the Gu
 
 A reader who has signed in with a Google account. Signing in is what lets a reader join the discussion; reading the Feed, an Article, and the Match Center needs no User.
 
-A User is recognised across visits by their Google identity, and their display name and avatar are the ones on their Google profile.
+A User is recognised across visits by their Google identity. Their avatar is the one on their Google profile. Their display name defaults to the name on their Google profile, but the User may change it at any time; signing in again does not overwrite a name the User has chosen.
 
 ## Comment
 

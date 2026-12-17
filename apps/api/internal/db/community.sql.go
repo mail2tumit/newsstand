@@ -414,6 +414,22 @@ func (q *Queries) ListTopLevelComments(ctx context.Context, arg ListTopLevelComm
 	return items, nil
 }
 
+const setDisplayName = `-- name: SetDisplayName :exec
+UPDATE users
+SET display_name = $1, updated_at = NOW()
+WHERE id = $2
+`
+
+type SetDisplayNameParams struct {
+	DisplayName string `json:"display_name"`
+	ID          int64  `json:"id"`
+}
+
+func (q *Queries) SetDisplayName(ctx context.Context, arg SetDisplayNameParams) error {
+	_, err := q.db.Exec(ctx, setDisplayName, arg.DisplayName, arg.ID)
+	return err
+}
+
 const setFavoriteTeam = `-- name: SetFavoriteTeam :exec
 UPDATE users
 SET favorite_team_id = $1, updated_at = NOW()
@@ -483,7 +499,6 @@ INSERT INTO users (google_subject, email, display_name, avatar_url)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (google_subject) DO UPDATE SET
     email = EXCLUDED.email,
-    display_name = EXCLUDED.display_name,
     avatar_url = EXCLUDED.avatar_url,
     updated_at = NOW()
 RETURNING id

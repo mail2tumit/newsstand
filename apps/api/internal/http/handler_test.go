@@ -879,7 +879,7 @@ func (s *stubStore) userRow(u *stubUserRec) db.GetUserByIDRow {
 func (s *stubStore) UpsertUserByGoogleSubject(_ context.Context, arg db.UpsertUserByGoogleSubjectParams) (int64, error) {
 	st := s.commState()
 	if u, ok := st.usersBySub[arg.GoogleSubject]; ok {
-		u.email, u.name, u.avatar = arg.Email, arg.DisplayName, arg.AvatarUrl
+		u.email, u.avatar = arg.Email, arg.AvatarUrl
 		return u.id, nil
 	}
 	st.nextUser++
@@ -902,6 +902,14 @@ func (s *stubStore) SetFavoriteTeam(_ context.Context, arg db.SetFavoriteTeamPar
 	st := s.commState()
 	if u, ok := st.usersByID[arg.ID]; ok {
 		u.favID = arg.FavoriteTeamID
+	}
+	return nil
+}
+
+func (s *stubStore) SetDisplayName(_ context.Context, arg db.SetDisplayNameParams) error {
+	st := s.commState()
+	if u, ok := st.usersByID[arg.ID]; ok {
+		u.name = arg.DisplayName
 	}
 	return nil
 }

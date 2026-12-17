@@ -84,7 +84,14 @@ Optional local secrets (Google, football-data token) go in a gitignored
 reports unavailable and match sync logs as disabled, while reads work
 normally.
 
-From the repo root, in three terminals (plus one-off setup commands):
+From the repo root, run everything with one command (after `pnpm install` once):
+
+```sh
+pnpm install            # once, installs web workspace deps
+mise run dev            # DB up + migrate, then API, worker and web together
+```
+
+Or run each piece in its own terminal (plus one-off setup commands):
 
 ```sh
 pnpm install            # once, installs web workspace deps
