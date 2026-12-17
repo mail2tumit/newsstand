@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CommunityScope } from "@/components/community/community-scope";
+import { DisplayNameCard } from "@/components/community/display-name-card";
 import { PostList } from "@/components/community/post-list";
 import { listPosts } from "@/lib/api/client";
 
@@ -18,6 +20,10 @@ export default async function CommunityPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <CommunityScope>
+        <DisplayNameCard />
+      </CommunityScope>
+
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-widest text-emerald-800">

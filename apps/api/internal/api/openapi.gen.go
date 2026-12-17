@@ -282,6 +282,12 @@ type ReactionState struct {
 	Upvoted bool  `json:"upvoted"`
 }
 
+// SetDisplayNameRequest defines model for SetDisplayNameRequest.
+type SetDisplayNameRequest struct {
+	// Name The display name shown beside the user's comments and posts.
+	Name string `json:"name"`
+}
+
 // SetFavoriteTeamRequest defines model for SetFavoriteTeamRequest.
 type SetFavoriteTeamRequest struct {
 	// TeamId Team ID to set, or null to clear the favourite Team.
@@ -410,6 +416,9 @@ type WithdrawMatchReactionJSONRequestBody = ReactionRequest
 // UpsertMatchReactionJSONRequestBody defines body for UpsertMatchReaction for application/json ContentType.
 type UpsertMatchReactionJSONRequestBody = ReactionRequest
 
+// SetDisplayNameJSONRequestBody defines body for SetDisplayName for application/json ContentType.
+type SetDisplayNameJSONRequestBody = SetDisplayNameRequest
+
 // SetFavoriteTeamJSONRequestBody defines body for SetFavoriteTeam for application/json ContentType.
 type SetFavoriteTeamJSONRequestBody = SetFavoriteTeamRequest
 
@@ -478,6 +487,9 @@ type ServerInterface interface {
 	// UpsertMatchReaction Set the viewer's upvote on a match (idempotent)
 	// (PUT /api/v1/matches/{id}/reaction)
 	UpsertMatchReaction(c *gin.Context, id int64)
+	// SetDisplayName Set the signed-in user's display name
+	// (PUT /api/v1/me/display-name)
+	SetDisplayName(c *gin.Context)
 	// SetFavoriteTeam Set (or clear, with null) the signed-in user's favourite Team
 	// (PUT /api/v1/me/favorite-team)
 	SetFavoriteTeam(c *gin.Context)
@@ -1080,6 +1092,19 @@ func (siw *ServerInterfaceWrapper) UpsertMatchReaction(c *gin.Context) {
 	siw.Handler.UpsertMatchReaction(c, id)
 }
 
+// SetDisplayName operation middleware
+func (siw *ServerInterfaceWrapper) SetDisplayName(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetDisplayName(c)
+}
+
 // SetFavoriteTeam operation middleware
 func (siw *ServerInterfaceWrapper) SetFavoriteTeam(c *gin.Context) {
 
@@ -1255,6 +1280,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/api/v1/auth/google/callback", wrapper.GoogleCallback)
 	router.POST(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	router.GET(options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
+	router.PUT(options.BaseURL+"/api/v1/me/display-name", wrapper.SetDisplayName)
 	router.PUT(options.BaseURL+"/api/v1/me/favorite-team", wrapper.SetFavoriteTeam)
 	router.GET(options.BaseURL+"/api/v1/teams", wrapper.ListTeams)
 	router.GET(options.BaseURL+"/api/v1/articles/:slug/comments", wrapper.ListArticleComments)

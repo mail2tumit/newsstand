@@ -162,6 +162,14 @@ export function setFavoriteTeam(
   });
 }
 
+/** Sets the signed-in user's display name. */
+export function setDisplayName(name: string): Promise<CurrentUser> {
+  return communityRequest<CurrentUser>("/api/v1/me/display-name", {
+    method: "PUT",
+    body: JSON.stringify({ name }),
+  });
+}
+
 export type Team = components["schemas"]["Team"];
 
 export function listTeams(): Promise<Team[]> {

@@ -317,6 +317,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/me/display-name:
+    put:
+      operationId: setDisplayName
+      summary: Set the signed-in user's display name
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetDisplayNameRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "400":
+          description: Invalid name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/me/favorite-team:
     put:
       operationId: setFavoriteTeam
@@ -1208,6 +1239,17 @@ components:
         favoriteTeam:
           $ref: "#/components/schemas/Team"
           nullable: true
+    SetDisplayNameRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 32
+          description: The display name shown beside the user's comments and posts.
     SetFavoriteTeamRequest:
       type: object
       additionalProperties: false

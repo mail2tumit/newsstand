@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -205,6 +206,40 @@ func (h *Handler) GetMe(c *gin.Context) {
 	c.JSON(http.StatusOK, currentUser(row))
 }
 
+// SetDisplayName sets the viewer's display name (PUT /api/v1/me/display-name).
+func (h *Handler) SetDisplayName(c *gin.Context) {
+	userID, ok := h.requireUser(c)
+	if !ok {
+		return
+	}
+	var req api.SetDisplayNameRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid_request", "expected a JSON body with name")
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	if utf8.RuneCountInString(name) < 2 || utf8.RuneCountInString(name) > 32 {
+		writeError(c, http.StatusBadRequest, "invalid_name", "name must be between 2 and 32 characters")
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	if err := h.db.SetDisplayName(ctx, db.SetDisplayNameParams{DisplayName: name, ID: userID}); err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "could not save your name")
+		return
+	}
+	row, err := h.db.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "sign-in required")
+		return
+	}
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "could not read your account")
+		return
+	}
+	c.JSON(http.StatusOK, currentUser(row))
+}
+
 // SetFavoriteTeam sets or clears the viewer's favourite Team
 // (PUT /api/v1/me/favorite-team).
 func (h *Handler) SetFavoriteTeam(c *gin.Context) {
@@ -245,6 +280,10 @@ func (h *Handler) SetFavoriteTeam(c *gin.Context) {
 		return
 	}
 	row, err := h.db.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "sign-in required")
+		return
+	}
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not read your account")
 		return
