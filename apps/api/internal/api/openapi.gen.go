@@ -326,6 +326,12 @@ type UpdateCommentRequest struct {
 	Body string `json:"body"`
 }
 
+// UploadImageResponse defines model for UploadImageResponse.
+type UploadImageResponse struct {
+	// Url Delivery URL for the uploaded image.
+	Url string `json:"url"`
+}
+
 // ListArticlesParams defines parameters for ListArticles.
 type ListArticlesParams struct {
 	// League Restrict to one or more leagues. Repeat the parameter to broaden the result.
@@ -386,6 +392,11 @@ type ListMatchCommentsParams struct {
 	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// UploadImageMultipartBody defines body for UploadImage for multipart/form-data ContentType.
+type UploadImageMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
 // ListPostsParams defines parameters for ListPosts.
 type ListPostsParams struct {
 	// Limit Page size.
@@ -421,6 +432,9 @@ type SetDisplayNameJSONRequestBody = SetDisplayNameRequest
 
 // SetFavoriteTeamJSONRequestBody defines body for SetFavoriteTeam for application/json ContentType.
 type SetFavoriteTeamJSONRequestBody = SetFavoriteTeamRequest
+
+// UploadImageMultipartRequestBody defines body for UploadImage for multipart/form-data ContentType.
+type UploadImageMultipartRequestBody UploadImageMultipartBody
 
 // CreatePostJSONRequestBody defines body for CreatePost for application/json ContentType.
 type CreatePostJSONRequestBody = CreatePostRequest
@@ -493,6 +507,9 @@ type ServerInterface interface {
 	// SetFavoriteTeam Set (or clear, with null) the signed-in user's favourite Team
 	// (PUT /api/v1/me/favorite-team)
 	SetFavoriteTeam(c *gin.Context)
+	// UploadImage Upload a cover image for a Community post; sign-in required
+	// (POST /api/v1/me/images)
+	UploadImage(c *gin.Context)
 	// ListPosts List Community posts, newest first
 	// (GET /api/v1/posts)
 	ListPosts(c *gin.Context, params ListPostsParams)
@@ -1118,6 +1135,19 @@ func (siw *ServerInterfaceWrapper) SetFavoriteTeam(c *gin.Context) {
 	siw.Handler.SetFavoriteTeam(c)
 }
 
+// UploadImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadImage(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UploadImage(c)
+}
+
 // ListPosts operation middleware
 func (siw *ServerInterfaceWrapper) ListPosts(c *gin.Context) {
 
@@ -1281,6 +1311,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	router.GET(options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
 	router.PUT(options.BaseURL+"/api/v1/me/display-name", wrapper.SetDisplayName)
+	router.POST(options.BaseURL+"/api/v1/me/images", wrapper.UploadImage)
 	router.PUT(options.BaseURL+"/api/v1/me/favorite-team", wrapper.SetFavoriteTeam)
 	router.GET(options.BaseURL+"/api/v1/teams", wrapper.ListTeams)
 	router.GET(options.BaseURL+"/api/v1/articles/:slug/comments", wrapper.ListArticleComments)

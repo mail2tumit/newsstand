@@ -11,6 +11,7 @@ export type ErrorResponse = components["schemas"]["ErrorResponse"];
 export type Post = components["schemas"]["Post"];
 export type PostPage = components["schemas"]["PostListResponse"];
 export type CreatePostRequest = components["schemas"]["CreatePostRequest"];
+export type UploadImageResponse = components["schemas"]["UploadImageResponse"];
 
 /**
  * A community target: an Article by slug, or a match by ID. The community
@@ -196,4 +197,29 @@ export function createPost(body: CreatePostRequest): Promise<Post> {
 /** Deletes one of the signed-in user's own posts. */
 export function deletePost(postId: number): Promise<void> {
   return communityRequest<void>(`/api/v1/posts/${postId}`, { method: "DELETE" });
+}
+
+/** Uploads a cover image and returns its delivery URL. */
+export async function uploadImage(file: File): Promise<UploadImageResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch("/api/v1/me/images", {
+    method: "POST",
+    body: form,
+    cache: "no-store",
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    let code: string | undefined;
+    try {
+      const body = (await response.json()) as ErrorResponse;
+      if (body.message) message = body.message;
+      code = body.code;
+    } catch {
+      // ignore
+    }
+    throw new CommunityApiError(message, response.status, code);
+  }
+  return (await response.json()) as UploadImageResponse;
 }

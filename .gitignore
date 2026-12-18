@@ -25,3 +25,6 @@ dist/
 coverage.out
 *.exe
 *.test
+
+# Local agent tooling
+.agents/
