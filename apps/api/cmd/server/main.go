@@ -15,6 +15,7 @@ import (
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	httpapi "github.com/tumit/newsstand/apps/api/internal/http"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
+	"github.com/tumit/newsstand/apps/api/internal/storage"
 	"github.com/tumit/newsstand/apps/api/internal/version"
 )
 
@@ -47,7 +48,15 @@ func main() {
 		httpapi.WithWebOrigin(authCfg.WebOrigin),
 		httpapi.WithSecureCookie(authCfg.SecureCookie),
 		httpapi.WithRateLimiters(ratelimit.New(10, nil), ratelimit.New(60, nil), ratelimit.New(5, nil)),
+		httpapi.WithUploadRateLimiter(ratelimit.New(10, nil)),
 	}
+	if st := storage.NewFromEnv(); st != nil {
+		opts = append(opts, httpapi.WithStorage(st))
+		log.Println("image storage configured")
+	} else {
+		log.Println("warning: image storage not configured (NEON_STORAGE_*); uploads will report unavailable")
+	}
+
 	if authCfg.GoogleConfigured() {
 		opts = append(opts, httpapi.WithGoogleProvider(&auth.HTTPGoogleProvider{
 			ClientID:     authCfg.GoogleClientID,

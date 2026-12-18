@@ -142,13 +142,20 @@ production redirect URIs registered.
 | `GOOGLE_CLIENT_SECRET` | Render | API server only, secret |
 | `SESSION_SECRET` | Render | API server only, secret, ≥ 32 chars |
 | `FOOTBALL_DATA_API_TOKEN` | Render | Worker only, secret, 32 chars |
+| `NEON_STORAGE_ENDPOINT` | Render | API server only; Neon Object Storage S3 endpoint |
+| `NEON_STORAGE_REGION` | Render | API server only; branch region |
+| `NEON_STORAGE_BUCKET` | Render | API server only; public-read bucket name |
+| `NEON_STORAGE_ACCESS_KEY_ID` | Render | API server only, secret |
+| `NEON_STORAGE_SECRET_ACCESS_KEY` | Render | API server only, secret |
+| `IMAGEKIT_URL_ENDPOINT` | Render (optional) | API server only; unset returns the Neon public URL |
 | `API_INTERNAL_URL` | Vercel | Public API base URL for the server-side `/api` rewrite |
 | `NEXT_PUBLIC_SITE_URL` | Vercel | `https://newsstandup.vercel.app`; **should be set in production** — unset defaults the metadata base to `http://localhost:3000` |
 | `SERVER_BIN` / `WORKER_BIN` / `SUPERVISOR_GRACE` | Container-internal | Supervisor test seams only; unset in production (image defaults apply) |
 
 The worker loads no auth secrets; the web app holds no secrets beyond the
-public site key. `PORT` is injected by Render (the server also honors
-`API_PORT` locally). Optional worker tuning vars (`WORKER_POLL_INTERVAL`,
+public site key. Without the `NEON_STORAGE_*` values, image uploads return
+503 and the rest of the site still works. `PORT` is injected by Render (the
+server also honors `API_PORT` locally). Optional worker tuning vars (`WORKER_POLL_INTERVAL`,
 `WORKER_MATCH_SYNC_INTERVAL`, `COMPETITION_CODES`, `MATCH_SYNC_FROM_DAYS`,
 `MATCH_SYNC_TO_DAYS`) have code defaults and are unset in production.
 

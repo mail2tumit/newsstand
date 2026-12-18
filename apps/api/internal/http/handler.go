@@ -16,6 +16,7 @@ import (
 	"github.com/tumit/newsstand/apps/api/internal/config"
 	"github.com/tumit/newsstand/apps/api/internal/db"
 	"github.com/tumit/newsstand/apps/api/internal/ratelimit"
+	"github.com/tumit/newsstand/apps/api/internal/storage"
 )
 
 const (
@@ -101,7 +102,11 @@ type Handler struct {
 	commentLimiter  *ratelimit.Limiter
 	reactionLimiter *ratelimit.Limiter
 	postLimiter     *ratelimit.Limiter
+	uploadLimiter   *ratelimit.Limiter
 	stateFunc       func() string
+	// storage is the image backend (Neon Object Storage). Nil means uploads
+	// are unavailable (503).
+	storage storage.Storage
 }
 
 // Option configures a Handler.
@@ -147,9 +152,21 @@ func WithRateLimiters(comments, reactions, posts *ratelimit.Limiter) Option {
 	}
 }
 
+// WithUploadRateLimiter installs the per-IP image upload limiter. It is
+// separate from the post limiter so an image post does not spend two tokens
+// from the post budget.
+func WithUploadRateLimiter(uploads *ratelimit.Limiter) Option {
+	return func(h *Handler) { h.uploadLimiter = uploads }
+}
+
 // WithStateFunc overrides OAuth state generation (tests).
 func WithStateFunc(f func() string) Option {
 	return func(h *Handler) { h.stateFunc = f }
+}
+
+// WithStorage installs the image storage backend (may be nil).
+func WithStorage(s storage.Storage) Option {
+	return func(h *Handler) { h.storage = s }
 }
 
 // NewHandler constructs a Handler with its required dependencies.

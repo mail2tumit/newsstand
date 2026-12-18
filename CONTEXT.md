@@ -34,6 +34,8 @@ A reader who has signed in with a Google account. Signing in is what lets a read
 
 A User is recognised across visits by their Google identity. Their avatar is the one on their Google profile. Their display name defaults to the name on their Google profile, but the User may change it at any time; signing in again does not overwrite a name the User has chosen.
 
+A Community post may carry an optional cover image. The image is uploaded by its author and stored in object storage; its URL is held on the post.
+
 ## Comment
 
 Text a User posts on an Article or on a match. A Comment may reply to another Comment, but only one level deep: a reply cannot itself be replied to.

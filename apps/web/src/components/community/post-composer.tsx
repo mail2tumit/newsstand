@@ -2,9 +2,9 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { createPost, type CurrentUser } from "@/lib/api/community";
+import { createPost, uploadImage, type CurrentUser } from "@/lib/api/community";
 import {
   MAX_WORDS,
   countWords,
@@ -20,6 +20,7 @@ import { MutationError, SignInPrompt } from "./mutation-error";
 import { useCurrentUser } from "./use-current-user";
 
 const RETURN_TO = "/community/new";
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 function ComposerForm({ user }: { user: CurrentUser }) {
   const router = useRouter();
@@ -27,6 +28,26 @@ function ComposerForm({ user }: { user: CurrentUser }) {
   const [body, setBody] = useState("");
   const [referenceUrl, setReferenceUrl] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [uploadedUrl, setUploadedUrl] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadImage(file),
+    onSuccess: (res) => {
+      setImageUrl(res.url);
+      setUploadedUrl(res.url);
+      setUploadError(null);
+    },
+    onError: (err) => {
+      setPreviewUrl(null);
+      setUploadError(err instanceof Error ? err.message : "Upload failed.");
+    },
+  });
   const [mobileTab, setMobileTab] = useState<"source" | "preview">("source");
   const [localError, setLocalError] = useState<string | null>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -137,16 +158,57 @@ function ComposerForm({ user }: { user: CurrentUser }) {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-800"
             />
           </label>
-          <label className="block">
-            <span className="text-sm font-medium text-slate-700">Cover image URL (optional)</span>
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(event) => setImageUrl(event.target.value)}
-              placeholder="https://…"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-800"
-            />
-          </label>
+          <div className="block">
+            <label htmlFor="cover-image-file" className="text-sm font-medium text-slate-700">
+              Cover image (optional)
+            </label>
+            <div className="mt-1 flex flex-col gap-2">
+              <input
+                id="cover-image-file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                disabled={upload.isPending}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const file = input.files?.[0];
+                  if (!file) return;
+                  // Reset so picking the same file again fires onChange (for retries).
+                  input.value = "";
+                  if (uploadedUrl && imageUrl === uploadedUrl) {
+                    setImageUrl("");
+                  }
+                  setUploadedUrl(null);
+                  if (file.size > MAX_IMAGE_BYTES) {
+                    setPreviewUrl(null);
+                    setUploadError("Image must be 10 MB or smaller.");
+                    return;
+                  }
+                  setUploadError(null);
+                  setPreviewUrl(URL.createObjectURL(file));
+                  upload.mutate(file);
+                }}
+                className="w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-emerald-800 hover:file:bg-emerald-100"
+              />
+              {upload.isPending ? (
+                <p className="text-xs text-slate-500">Uploading…</p>
+              ) : null}
+              {uploadError ? (
+                <p role="alert" className="text-xs text-red-700">{uploadError}</p>
+              ) : null}
+              {previewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={previewUrl} alt="Cover preview" className="h-24 w-auto rounded-md border border-slate-200 object-cover" />
+              ) : null}
+              <input
+                type="url"
+                aria-label="Cover image URL"
+                value={imageUrl}
+                onChange={(event) => setImageUrl(event.target.value)}
+                placeholder="or paste an image URL"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-800"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -247,7 +309,7 @@ function ComposerForm({ user }: { user: CurrentUser }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={create.isPending || overLimit}
+          disabled={create.isPending || upload.isPending || overLimit}
           className="rounded-full bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {create.isPending ? "Publishing…" : "Publish post"}
