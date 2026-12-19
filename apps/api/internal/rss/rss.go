@@ -4,11 +4,20 @@ package rss
 import (
 	"encoding/xml"
 	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strings"
 )
 
 // mediaNamespace is the Yahoo Media RSS namespace used by most football feeds
 // for their article artwork.
 const mediaNamespace = "http://search.yahoo.com/mrss/"
+
+var (
+	imgTagPattern     = regexp.MustCompile(`(?is)<img\b[^>]*>`)
+	imgSrcAttrPattern = regexp.MustCompile(`(?is)(?:^|\s)src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))`)
+)
 
 // Feed is a parsed RSS document.
 type Feed struct {
@@ -80,6 +89,35 @@ func (i Item) ImageURL() *string {
 			url := thumb.URL
 			return &url
 		}
+	}
+	return imageFromHTML(i.Description)
+}
+
+// imageFromHTML returns the first valid http(s) image referenced by an <img>
+// tag in the description. Some outlets, such as Arseblog, embed their artwork
+// in HTML instead of an enclosure or Media RSS element.
+func imageFromHTML(raw string) *string {
+	for _, tag := range imgTagPattern.FindAllString(raw, -1) {
+		match := imgSrcAttrPattern.FindStringSubmatch(tag)
+		if match == nil {
+			continue
+		}
+		src := match[1]
+		if src == "" {
+			src = match[2]
+		}
+		if src == "" {
+			src = match[3]
+		}
+		src = strings.TrimSpace(html.UnescapeString(src))
+		if src == "" {
+			continue
+		}
+		parsed, err := url.Parse(src)
+		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			continue
+		}
+		return &src
 	}
 	return nil
 }
