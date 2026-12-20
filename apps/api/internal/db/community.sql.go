@@ -174,6 +174,7 @@ SELECT
     u.email,
     u.display_name,
     u.avatar_url,
+    u.avatar_seed,
     u.favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -189,6 +190,7 @@ type GetUserByIDRow struct {
 	Email                 string      `json:"email"`
 	DisplayName           string      `json:"display_name"`
 	AvatarUrl             pgtype.Text `json:"avatar_url"`
+	AvatarSeed            pgtype.Text `json:"avatar_seed"`
 	FavoriteTeamID        pgtype.Int8 `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text `json:"favorite_team_short_name"`
@@ -204,6 +206,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, er
 		&i.Email,
 		&i.DisplayName,
 		&i.AvatarUrl,
+		&i.AvatarSeed,
 		&i.FavoriteTeamID,
 		&i.FavoriteTeamName,
 		&i.FavoriteTeamShortName,
@@ -412,6 +415,22 @@ func (q *Queries) ListTopLevelComments(ctx context.Context, arg ListTopLevelComm
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAvatarSeed = `-- name: SetAvatarSeed :exec
+UPDATE users
+SET avatar_seed = $1, updated_at = NOW()
+WHERE id = $2
+`
+
+type SetAvatarSeedParams struct {
+	AvatarSeed pgtype.Text `json:"avatar_seed"`
+	ID         int64       `json:"id"`
+}
+
+func (q *Queries) SetAvatarSeed(ctx context.Context, arg SetAvatarSeedParams) error {
+	_, err := q.db.Exec(ctx, setAvatarSeed, arg.AvatarSeed, arg.ID)
+	return err
 }
 
 const setDisplayName = `-- name: SetDisplayName :exec

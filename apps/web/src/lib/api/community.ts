@@ -171,6 +171,17 @@ export function setDisplayName(name: string): Promise<CurrentUser> {
   });
 }
 
+/**
+ * Stores the hidden suffix that generates the signed-in user's Animal Avatar.
+ * `null` resets them to their Google profile picture.
+ */
+export function setAvatarSeed(avatarSeed: string | null): Promise<CurrentUser> {
+  return communityRequest<CurrentUser>("/api/v1/me/avatar-seed", {
+    method: "PUT",
+    body: JSON.stringify({ avatarSeed }),
+  });
+}
+
 export type Team = components["schemas"]["Team"];
 
 export function listTeams(): Promise<Team[]> {
