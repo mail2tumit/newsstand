@@ -14,6 +14,7 @@ import { CommentItem } from "./comment-item";
 import { CommunityScope } from "./community-scope";
 import { threadQueryKey } from "./community-types";
 import { DisplayNameEditor } from "./display-name-editor";
+import { AnimalAvatarEditor } from "./animal-avatar-editor";
 import { FavoriteTeamPicker } from "./favorite-team-picker";
 import { MutationError, SignInPrompt } from "./mutation-error";
 import { UpvoteControl } from "./upvote-control";
@@ -79,8 +80,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             signedIn={Boolean(user)}
             returnTo={pathname}
           />
-        ) : null}
-      </div>
+        ) : null
+}      </div>
 
       {user ? (
         <CommentComposer
@@ -99,6 +100,12 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
 
       <FavoriteTeamPicker user={user} target={target} returnTo={pathname} />
 
+      {user ? (
+        <div className="border-t border-slate-100 pt-4">
+          <AnimalAvatarEditor user={user} returnTo={pathname} />
+        </div>
+      ) : null
+}
       {threadQuery.isPending ? (
         <div aria-busy="true" className="space-y-3">
           <p className="text-sm text-slate-500">Loading the discussion…</p>
@@ -137,8 +144,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             </li>
           ))}
         </ul>
-      ) : null}
-
+      ) : null
+}
       {thread?.hasMore ? (
         <div className="space-y-2">
           <button
@@ -156,8 +163,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             Showing the first {thread.comments.length} comments.
           </p>
         </div>
-      ) : null}
-    </section>
+      ) : null
+}    </section>
   );
 }
 
