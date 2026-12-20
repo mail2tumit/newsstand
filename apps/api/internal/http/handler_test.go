@@ -792,12 +792,13 @@ func datePtr(year int, month time.Month, day int) *time.Time {
 // --- Community stub state (in-memory fake behind the same seam) ---
 
 type stubUserRec struct {
-	id      int64
-	subject string
-	email   string
-	name    string
-	avatar  pgtype.Text
-	favID   pgtype.Int8
+	id         int64
+	subject    string
+	email      string
+	name       string
+	avatar     pgtype.Text
+	avatarSeed pgtype.Text
+	favID      pgtype.Int8
 }
 
 type stubCommentRec struct {
@@ -862,7 +863,7 @@ func (s *stubStore) stubTeams() []db.ListTeamsRow {
 }
 
 func (s *stubStore) userRow(u *stubUserRec) db.GetUserByIDRow {
-	row := db.GetUserByIDRow{ID: u.id, Email: u.email, DisplayName: u.name, AvatarUrl: u.avatar, FavoriteTeamID: u.favID}
+	row := db.GetUserByIDRow{ID: u.id, Email: u.email, DisplayName: u.name, AvatarUrl: u.avatar, AvatarSeed: u.avatarSeed, FavoriteTeamID: u.favID}
 	if u.favID.Valid {
 		for _, t := range s.stubTeams() {
 			if t.ID == u.favID.Int64 {
@@ -910,6 +911,14 @@ func (s *stubStore) SetDisplayName(_ context.Context, arg db.SetDisplayNameParam
 	st := s.commState()
 	if u, ok := st.usersByID[arg.ID]; ok {
 		u.name = arg.DisplayName
+	}
+	return nil
+}
+
+func (s *stubStore) SetAvatarSeed(_ context.Context, arg db.SetAvatarSeedParams) error {
+	st := s.commState()
+	if u, ok := st.usersByID[arg.ID]; ok {
+		u.avatarSeed = arg.AvatarSeed
 	}
 	return nil
 }

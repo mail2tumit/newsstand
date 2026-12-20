@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -173,10 +174,11 @@ func (h *Handler) Logout(c *gin.Context) {
 
 func currentUser(row db.GetUserByIDRow) api.CurrentUser {
 	user := api.CurrentUser{
-		Id:        row.ID,
-		Email:     openapi_types.Email(row.Email),
-		Name:      row.DisplayName,
-		AvatarUrl: optionalString(row.AvatarUrl),
+		Id:         row.ID,
+		Email:      openapi_types.Email(row.Email),
+		Name:       row.DisplayName,
+		AvatarUrl:  optionalString(row.AvatarUrl),
+		AvatarSeed: optionalString(row.AvatarSeed),
 	}
 	if row.FavoriteTeamID.Valid {
 		team := apiTeam(row.FavoriteTeamID.Int64, row.FavoriteTeamName.String, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, pgtype.Text{String: row.FavoriteTeamColours.String, Valid: row.FavoriteTeamID.Valid && row.FavoriteTeamColours.Valid})
@@ -226,6 +228,61 @@ func (h *Handler) SetDisplayName(c *gin.Context) {
 	defer cancel()
 	if err := h.db.SetDisplayName(ctx, db.SetDisplayNameParams{DisplayName: name, ID: userID}); err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "could not save your name")
+		return
+	}
+	row, err := h.db.GetUserByID(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "sign-in required")
+		return
+	}
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "could not read your account")
+		return
+	}
+	c.JSON(http.StatusOK, currentUser(row))
+}
+
+// SetAvatarSeed sets or clears the hidden suffix used to generate the
+// viewer's Animal Avatar (PUT /api/v1/me/avatar-seed). A null suffix resets
+// the avatar to the Google profile picture; the display name and picture URL
+// are left untouched.
+func (h *Handler) SetAvatarSeed(c *gin.Context) {
+	userID, ok := h.requireUser(c)
+	if !ok {
+		return
+	}
+	// Bind the raw body first so an absent key is not mistaken for `null`:
+	// both leave a *string nil, but only an explicit null is a reset.
+	var fields map[string]json.RawMessage
+	if err := c.ShouldBindJSON(&fields); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid_request", "expected a JSON body with avatarSeed")
+		return
+	}
+	raw, present := fields["avatarSeed"]
+	if !present {
+		writeError(c, http.StatusBadRequest, "invalid_request", "expected a JSON body with avatarSeed")
+		return
+	}
+	var req api.SetAvatarSeedRequest
+	if err := json.Unmarshal(raw, &req.AvatarSeed); err != nil {
+		writeError(c, http.StatusBadRequest, "invalid_request", "expected avatarSeed to be a string or null")
+		return
+	}
+
+	suffix := pgtype.Text{}
+	if req.AvatarSeed != nil {
+		trimmed := strings.TrimSpace(*req.AvatarSeed)
+		if utf8.RuneCountInString(trimmed) < 1 || utf8.RuneCountInString(trimmed) > 64 {
+			writeError(c, http.StatusBadRequest, "invalid_avatar_seed", "avatarSeed must be between 1 and 64 characters")
+			return
+		}
+		suffix = pgtype.Text{String: trimmed, Valid: true}
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	if err := h.db.SetAvatarSeed(ctx, db.SetAvatarSeedParams{AvatarSeed: suffix, ID: userID}); err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "could not save your avatar")
 		return
 	}
 	row, err := h.db.GetUserByID(ctx, userID)

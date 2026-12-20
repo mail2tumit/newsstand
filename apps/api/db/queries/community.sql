@@ -12,12 +12,18 @@ UPDATE users
 SET display_name = sqlc.arg('display_name'), updated_at = NOW()
 WHERE id = sqlc.arg('id');
 
+-- name: SetAvatarSeed :exec
+UPDATE users
+SET avatar_seed = sqlc.narg('avatar_seed'), updated_at = NOW()
+WHERE id = sqlc.arg('id');
+
 -- name: GetUserByID :one
 SELECT
     u.id,
     u.email,
     u.display_name,
     u.avatar_url,
+    u.avatar_seed,
     u.favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,

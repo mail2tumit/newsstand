@@ -348,6 +348,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/me/avatar-seed:
+    put:
+      operationId: setAvatarSeed
+      summary: Set (or clear, with null) the signed-in user's hidden Animal Avatar suffix
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetAvatarSeedRequest"
+      responses:
+        "200":
+          description: The updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "400":
+          description: Invalid suffix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/v1/me/images:
     post:
       operationId: uploadImage
@@ -1291,6 +1322,10 @@ components:
           type: string
           format: uri
           nullable: true
+        avatarSeed:
+          type: string
+          nullable: true
+          description: Hidden suffix used to generate the Animal Avatar; not part of the user's public identity.
         favoriteTeam:
           $ref: "#/components/schemas/Team"
           nullable: true
@@ -1315,6 +1350,18 @@ components:
           minLength: 2
           maxLength: 32
           description: The display name shown beside the user's comments and posts.
+    SetAvatarSeedRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - avatarSeed
+      properties:
+        avatarSeed:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 64
+          description: Hidden suffix to store, or null to reset to the Google profile picture.
     SetFavoriteTeamRequest:
       type: object
       additionalProperties: false
