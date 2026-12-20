@@ -32,7 +32,11 @@ The publication a Source belongs to, as readers know it (BBC Sport, ESPN, the Gu
 
 A reader who has signed in with a Google account. Signing in is what lets a reader join the discussion; reading the Feed, an Article, and the Match Center needs no User.
 
-A User is recognised across visits by their Google identity. Their avatar is the one on their Google profile. Their display name defaults to the name on their Google profile, but the User may change it at any time; signing in again does not overwrite a name the User has chosen.
+A User is recognised across visits by their Google identity. Their display name defaults to the name on their Google profile, but the User may change it at any time; signing in again does not overwrite a name the User has chosen.
+
+Their avatar defaults to the one on their Google profile. The User may choose an Animal Avatar instead; it replaces the Google profile picture until the User resets it, which returns them to the Google profile picture. Choosing an Animal Avatar does not change the User's chosen display name.
+
+An Animal Avatar is a picture a User selects to display in place of their Google profile picture. It is not a second identity: it represents the same User.
 
 A Community post may carry an optional cover image. The image is uploaded by its author and stored in object storage; its URL is held on the post.
 
