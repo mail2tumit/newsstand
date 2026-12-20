@@ -42,6 +42,7 @@ type postRecord struct {
 	authorID     int64
 	authorName   string
 	authorAvatar pgtype.Text
+	authorAvatarSeed pgtype.Text
 	favID        pgtype.Int8
 	favName      pgtype.Text
 	favShort     pgtype.Text
@@ -56,7 +57,7 @@ func (r postRecord) toAPI() api.Post {
 		Slug:           r.slug,
 		Title:          r.title,
 		Body:           r.body,
-		Author:         authorView(r.authorID, r.authorName, r.authorAvatar, r.favID, r.favName, r.favShort, r.favCrest, r.favColours),
+		Author:         authorView(r.authorID, r.authorName, r.authorAvatar, r.authorAvatarSeed, r.favID, r.favName, r.favShort, r.favCrest, r.favColours),
 		ReferenceUrl:   optionalString(r.referenceURL),
 		ImageUrl:       optionalString(r.imageURL),
 		WordCount:      words,
@@ -69,7 +70,7 @@ func postRecordFromListRow(row db.ListPostsRow) postRecord {
 	return postRecord{
 		id: row.ID, slug: row.Slug, title: row.Title, body: row.Body,
 		referenceURL: row.ReferenceUrl, imageURL: row.ImageUrl, createdAt: row.CreatedAt,
-		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl,
+		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl, authorAvatarSeed: row.AuthorAvatarSeed,
 		favID: row.FavoriteTeamID, favName: row.FavoriteTeamName, favShort: row.FavoriteTeamShortName,
 		favCrest: row.FavoriteTeamCrestUrl, favColours: row.FavoriteTeamColours,
 	}
@@ -79,7 +80,7 @@ func postRecordFromSlugRow(row db.GetPostBySlugRow) postRecord {
 	return postRecord{
 		id: row.ID, slug: row.Slug, title: row.Title, body: row.Body,
 		referenceURL: row.ReferenceUrl, imageURL: row.ImageUrl, createdAt: row.CreatedAt,
-		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl,
+		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl, authorAvatarSeed: row.AuthorAvatarSeed,
 		favID: row.FavoriteTeamID, favName: row.FavoriteTeamName, favShort: row.FavoriteTeamShortName,
 		favCrest: row.FavoriteTeamCrestUrl, favColours: row.FavoriteTeamColours,
 	}
@@ -89,7 +90,7 @@ func postRecordFromIDRow(row db.GetPostByIDRow) postRecord {
 	return postRecord{
 		id: row.ID, slug: row.Slug, title: row.Title, body: row.Body,
 		referenceURL: row.ReferenceUrl, imageURL: row.ImageUrl, createdAt: row.CreatedAt,
-		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl,
+		authorID: row.AuthorID, authorName: row.AuthorName, authorAvatar: row.AuthorAvatarUrl, authorAvatarSeed: row.AuthorAvatarSeed,
 		favID: row.FavoriteTeamID, favName: row.FavoriteTeamName, favShort: row.FavoriteTeamShortName,
 		favCrest: row.FavoriteTeamCrestUrl, favColours: row.FavoriteTeamColours,
 	}

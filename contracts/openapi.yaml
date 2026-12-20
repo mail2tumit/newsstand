@@ -1390,6 +1390,10 @@ components:
           type: string
           format: uri
           nullable: true
+        avatarSeed:
+          type: string
+          nullable: true
+          description: Hidden suffix used to generate the Animal Avatar; not part of the user's public identity.
         favoriteTeam:
           $ref: "#/components/schemas/Team"
           nullable: true

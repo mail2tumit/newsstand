@@ -107,7 +107,9 @@ type ArticleListResponse struct {
 
 // CommentAuthor A comment's or post's author, with their favourite Team as a badge when set.
 type CommentAuthor struct {
-	AvatarUrl *string `json:"avatarUrl"`
+	// AvatarSeed Hidden suffix used to generate the Animal Avatar; not part of the user's public identity.
+	AvatarSeed *string `json:"avatarSeed"`
+	AvatarUrl  *string `json:"avatarUrl"`
 
 	// FavoriteTeam One side of a fixture.
 	FavoriteTeam *Team  `json:"favoriteTeam,omitempty"`

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/community";
 import { formatPublished } from "@/lib/articles";
 import { CommentComposer } from "./comment-composer";
+import { UserAvatar } from "@/components/avatar";
 import { removeComment, threadQueryKey, updateCommentBody } from "./community-types";
 import { MutationError, isExpiredSession } from "./mutation-error";
 import { CURRENT_USER_QUERY_KEY } from "./use-current-user";
@@ -22,10 +23,13 @@ function AuthorBadge({ comment }: { comment: CommunityComment }) {
   const team = author.favoriteTeam;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {author.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={author.avatarUrl} alt="" width={24} height={24} className="h-6 w-6 rounded-full object-cover" />
-      ) : null}
+      <UserAvatar
+        displayName={author.name}
+        avatarUrl={author.avatarUrl ?? null}
+        avatarSeed={author.avatarSeed ?? null}
+        size={24}
+        className="h-6 w-6 rounded-full"
+      />
       <span className="text-sm font-semibold text-slate-900">{author.name}</span>
       {team ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800" title={`Favourite team: ${team.name}`}>

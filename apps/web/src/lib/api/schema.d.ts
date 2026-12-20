@@ -564,6 +564,8 @@ export interface components {
             name: string;
             /** Format: uri */
             avatarUrl?: string | null;
+            /** @description Hidden suffix used to generate the Animal Avatar; not part of the user's public identity. */
+            avatarSeed?: string | null;
             favoriteTeam?: components["schemas"]["Team"];
         };
         /** @description One comment; replies nest exactly one level deep. */
