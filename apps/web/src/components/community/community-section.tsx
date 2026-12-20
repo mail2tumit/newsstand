@@ -80,8 +80,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             signedIn={Boolean(user)}
             returnTo={pathname}
           />
-        ) : null
-}      </div>
+        ) : null}
+      </div>
 
       {user ? (
         <CommentComposer
@@ -104,8 +104,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
         <div className="border-t border-slate-100 pt-4">
           <AnimalAvatarEditor user={user} returnTo={pathname} />
         </div>
-      ) : null
-}
+      ) : null}
+
       {threadQuery.isPending ? (
         <div aria-busy="true" className="space-y-3">
           <p className="text-sm text-slate-500">Loading the discussion…</p>
@@ -144,8 +144,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             </li>
           ))}
         </ul>
-      ) : null
-}
+      ) : null}
+
       {thread?.hasMore ? (
         <div className="space-y-2">
           <button
@@ -163,8 +163,8 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
             Showing the first {thread.comments.length} comments.
           </p>
         </div>
-      ) : null
-}    </section>
+      ) : null}
+    </section>
   );
 }
 
