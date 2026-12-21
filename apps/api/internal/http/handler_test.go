@@ -792,12 +792,13 @@ func datePtr(year int, month time.Month, day int) *time.Time {
 // --- Community stub state (in-memory fake behind the same seam) ---
 
 type stubUserRec struct {
-	id      int64
-	subject string
-	email   string
-	name    string
-	avatar  pgtype.Text
-	favID   pgtype.Int8
+	id         int64
+	subject    string
+	email      string
+	name       string
+	avatar     pgtype.Text
+	avatarSeed pgtype.Text
+	favID      pgtype.Int8
 }
 
 type stubCommentRec struct {
@@ -862,7 +863,7 @@ func (s *stubStore) stubTeams() []db.ListTeamsRow {
 }
 
 func (s *stubStore) userRow(u *stubUserRec) db.GetUserByIDRow {
-	row := db.GetUserByIDRow{ID: u.id, Email: u.email, DisplayName: u.name, AvatarUrl: u.avatar, FavoriteTeamID: u.favID}
+	row := db.GetUserByIDRow{ID: u.id, Email: u.email, DisplayName: u.name, AvatarUrl: u.avatar, AvatarSeed: u.avatarSeed, FavoriteTeamID: u.favID}
 	if u.favID.Valid {
 		for _, t := range s.stubTeams() {
 			if t.ID == u.favID.Int64 {
@@ -914,15 +915,23 @@ func (s *stubStore) SetDisplayName(_ context.Context, arg db.SetDisplayNameParam
 	return nil
 }
 
+func (s *stubStore) SetAvatarSeed(_ context.Context, arg db.SetAvatarSeedParams) error {
+	st := s.commState()
+	if u, ok := st.usersByID[arg.ID]; ok {
+		u.avatarSeed = arg.AvatarSeed
+	}
+	return nil
+}
+
 func (s *stubStore) ListTeams(_ context.Context) ([]db.ListTeamsRow, error) {
 	return s.stubTeams(), nil
 }
 
-func (s *stubStore) commentAuthorFields(c stubCommentRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
+func (s *stubStore) commentAuthorFields(c stubCommentRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
 	st := s.commState()
 	u := st.usersByID[c.authorID]
 	if u == nil {
-		return "", pgtype.Text{}, pgtype.Int8{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}
+		return "", pgtype.Text{}, pgtype.Int8{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}
 	}
 	var fn, fs, fc, fcol pgtype.Text
 	if u.favID.Valid {
@@ -933,7 +942,7 @@ func (s *stubStore) commentAuthorFields(c stubCommentRec) (string, pgtype.Text, 
 			}
 		}
 	}
-	return u.name, u.avatar, u.favID, fn, fs, fc, fcol
+	return u.name, u.avatar, u.favID, fn, fs, fc, fcol, u.avatarSeed
 }
 
 func targetMatches(articleID, matchID pgtype.Int8, c stubCommentRec) bool {
@@ -964,10 +973,10 @@ func (s *stubStore) ListTopLevelComments(_ context.Context, arg db.ListTopLevelC
 	}
 	var rows []db.ListTopLevelCommentsRow
 	for _, c := range matched[start:end] {
-		name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 		rows = append(rows, db.ListTopLevelCommentsRow{
 			ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
-			AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 			FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 		})
 	}
@@ -983,10 +992,10 @@ func (s *stubStore) ListReplies(_ context.Context, parentIds []int64) ([]db.List
 	var rows []db.ListRepliesRow
 	for _, c := range st.comments {
 		if c.parentID.Valid && want[c.parentID.Int64] {
-			name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 			rows = append(rows, db.ListRepliesRow{
 				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
-				AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			})
 		}
@@ -998,11 +1007,11 @@ func (s *stubStore) GetCommentByID(_ context.Context, id int64) (db.GetCommentBy
 	st := s.commState()
 	for _, c := range st.comments {
 		if c.id == id {
-			name, avatar, favID, fn, fs, fc, fcol := s.commentAuthorFields(c)
+name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 			return db.GetCommentByIDRow{
 				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
 				AuthorID: c.authorID, ArticleID: c.articleID, MatchID: c.matchID,
-				AuthorName: name, AuthorAvatarUrl: avatar,
+AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			}, nil
 		}
@@ -1110,7 +1119,7 @@ func (s *stubStore) DeleteMatchReaction(_ context.Context, arg db.DeleteMatchRea
 
 // --- Posts stub state ---
 
-func (s *stubStore) postAuthorFields(p stubPostRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
+func (s *stubStore) postAuthorFields(p stubPostRec) (string, pgtype.Text, pgtype.Int8, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text, pgtype.Text) {
 	return s.commentAuthorFields(stubCommentRec{authorID: p.authorID})
 }
 
@@ -1130,11 +1139,11 @@ func (s *stubStore) ListPosts(_ context.Context, arg db.ListPostsParams) ([]db.L
 	}
 	var rows []db.ListPostsRow
 	for _, p := range matched[start:end] {
-		name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+		name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.postAuthorFields(p)
 		rows = append(rows, db.ListPostsRow{
 			ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
 			ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
-			AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+			AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 			FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 		})
 	}
@@ -1152,11 +1161,11 @@ func (s *stubStore) GetPostBySlug(_ context.Context, slug string) (db.GetPostByS
 	}
 	for _, p := range st.posts {
 		if p.slug == slug {
-			name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+			name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.postAuthorFields(p)
 			return db.GetPostBySlugRow{
 				ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
 				ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
-				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			}, nil
 		}
@@ -1168,11 +1177,11 @@ func (s *stubStore) GetPostByID(_ context.Context, id int64) (db.GetPostByIDRow,
 	st := s.commState()
 	for _, p := range st.posts {
 		if p.id == id {
-			name, avatar, favID, fn, fs, fc, fcol := s.postAuthorFields(p)
+			name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.postAuthorFields(p)
 			return db.GetPostByIDRow{
 				ID: p.id, Slug: p.slug, Title: p.title, Body: p.body,
 				ReferenceUrl: p.referenceURL, ImageUrl: p.imageURL, CreatedAt: p.createdAt,
-				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar,
+				AuthorID: p.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			}, nil
 		}

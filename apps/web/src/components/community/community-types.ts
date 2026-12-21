@@ -22,6 +22,7 @@ export function optimisticComment(
       id: author.id,
       name: author.name,
       avatarUrl: author.avatarUrl ?? null,
+      avatarSeed: author.avatarSeed ?? null,
       favoriteTeam: author.favoriteTeam,
     },
     parentId,

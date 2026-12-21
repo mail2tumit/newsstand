@@ -116,6 +116,7 @@ SELECT
     c.match_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -138,6 +139,7 @@ type GetCommentByIDRow struct {
 	MatchID               pgtype.Int8        `json:"match_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -159,6 +161,7 @@ func (q *Queries) GetCommentByID(ctx context.Context, id int64) (GetCommentByIDR
 		&i.MatchID,
 		&i.AuthorName,
 		&i.AuthorAvatarUrl,
+		&i.AuthorAvatarSeed,
 		&i.FavoriteTeamID,
 		&i.FavoriteTeamName,
 		&i.FavoriteTeamShortName,
@@ -174,6 +177,7 @@ SELECT
     u.email,
     u.display_name,
     u.avatar_url,
+    u.avatar_seed,
     u.favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -189,6 +193,7 @@ type GetUserByIDRow struct {
 	Email                 string      `json:"email"`
 	DisplayName           string      `json:"display_name"`
 	AvatarUrl             pgtype.Text `json:"avatar_url"`
+	AvatarSeed            pgtype.Text `json:"avatar_seed"`
 	FavoriteTeamID        pgtype.Int8 `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text `json:"favorite_team_short_name"`
@@ -204,6 +209,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, er
 		&i.Email,
 		&i.DisplayName,
 		&i.AvatarUrl,
+		&i.AvatarSeed,
 		&i.FavoriteTeamID,
 		&i.FavoriteTeamName,
 		&i.FavoriteTeamShortName,
@@ -223,6 +229,7 @@ SELECT
     c.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -244,6 +251,7 @@ type ListRepliesRow struct {
 	AuthorID              int64              `json:"author_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -269,6 +277,7 @@ func (q *Queries) ListReplies(ctx context.Context, parentIds []int64) ([]ListRep
 			&i.AuthorID,
 			&i.AuthorName,
 			&i.AuthorAvatarUrl,
+			&i.AuthorAvatarSeed,
 			&i.FavoriteTeamID,
 			&i.FavoriteTeamName,
 			&i.FavoriteTeamShortName,
@@ -335,6 +344,7 @@ SELECT
     c.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -368,6 +378,7 @@ type ListTopLevelCommentsRow struct {
 	AuthorID              int64              `json:"author_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -398,6 +409,7 @@ func (q *Queries) ListTopLevelComments(ctx context.Context, arg ListTopLevelComm
 			&i.AuthorID,
 			&i.AuthorName,
 			&i.AuthorAvatarUrl,
+			&i.AuthorAvatarSeed,
 			&i.FavoriteTeamID,
 			&i.FavoriteTeamName,
 			&i.FavoriteTeamShortName,
@@ -412,6 +424,22 @@ func (q *Queries) ListTopLevelComments(ctx context.Context, arg ListTopLevelComm
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAvatarSeed = `-- name: SetAvatarSeed :exec
+UPDATE users
+SET avatar_seed = $1, updated_at = NOW()
+WHERE id = $2
+`
+
+type SetAvatarSeedParams struct {
+	AvatarSeed pgtype.Text `json:"avatar_seed"`
+	ID         int64       `json:"id"`
+}
+
+func (q *Queries) SetAvatarSeed(ctx context.Context, arg SetAvatarSeedParams) error {
+	_, err := q.db.Exec(ctx, setAvatarSeed, arg.AvatarSeed, arg.ID)
+	return err
 }
 
 const setDisplayName = `-- name: SetDisplayName :exec

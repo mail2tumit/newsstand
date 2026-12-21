@@ -191,8 +191,8 @@ func (v commentView) toAPI(viewerID int64, viewerKnown bool, replies []api.Commu
 
 func pgInt8(v int64) pgtype.Int8 { return pgtype.Int8{Int64: v, Valid: true} }
 
-func authorView(id int64, name string, avatar pgtype.Text, favID pgtype.Int8, favName, favShort, favCrest, favColours pgtype.Text) api.CommentAuthor {
-	author := api.CommentAuthor{Id: id, Name: name, AvatarUrl: optionalString(avatar)}
+func authorView(id int64, name string, avatar, avatarSeed pgtype.Text, favID pgtype.Int8, favName, favShort, favCrest, favColours pgtype.Text) api.CommentAuthor {
+	author := api.CommentAuthor{Id: id, Name: name, AvatarUrl: optionalString(avatar), AvatarSeed: optionalString(avatarSeed)}
 	if favID.Valid {
 		team := apiTeam(favID.Int64, favName.String, favShort, favCrest, favColours)
 		author.FavoriteTeam = &team

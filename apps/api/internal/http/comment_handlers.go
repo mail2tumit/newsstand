@@ -39,7 +39,7 @@ func (h *Handler) threadFor(c *gin.Context, target commentTarget, limit, offset 
 		views = append(views, commentView{
 			id: row.ID, body: row.Body, parentID: row.ParentID,
 			editedAt: row.EditedAt, createdAt: row.CreatedAt, authorID: row.AuthorID,
-			author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
+			author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.AuthorAvatarSeed, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
 		})
 	}
 
@@ -55,7 +55,7 @@ func (h *Handler) threadFor(c *gin.Context, target commentTarget, limit, offset 
 			repliesByParent[pid] = append(repliesByParent[pid], commentView{
 				id: row.ID, body: row.Body, parentID: row.ParentID,
 				editedAt: row.EditedAt, createdAt: row.CreatedAt, authorID: row.AuthorID,
-				author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
+				author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.AuthorAvatarSeed, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
 			})
 		}
 	}
@@ -152,7 +152,7 @@ func getCommentView(row db.GetCommentByIDRow) commentView {
 	return commentView{
 		id: row.ID, body: row.Body, parentID: row.ParentID,
 		editedAt: row.EditedAt, createdAt: row.CreatedAt, authorID: row.AuthorID,
-		author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
+		author: authorView(row.AuthorID, row.AuthorName, row.AuthorAvatarUrl, row.AuthorAvatarSeed, row.FavoriteTeamID, row.FavoriteTeamName, row.FavoriteTeamShortName, row.FavoriteTeamCrestUrl, row.FavoriteTeamColours),
 	}
 }
 

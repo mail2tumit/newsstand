@@ -115,4 +115,5 @@ type User struct {
 	FavoriteTeamID pgtype.Int8        `json:"favorite_team_id"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	AvatarSeed     pgtype.Text        `json:"avatar_seed"`
 }

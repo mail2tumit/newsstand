@@ -68,6 +68,7 @@ SELECT
     p.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -90,6 +91,7 @@ type GetPostByIDRow struct {
 	AuthorID              int64              `json:"author_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -111,6 +113,7 @@ func (q *Queries) GetPostByID(ctx context.Context, id int64) (GetPostByIDRow, er
 		&i.AuthorID,
 		&i.AuthorName,
 		&i.AuthorAvatarUrl,
+		&i.AuthorAvatarSeed,
 		&i.FavoriteTeamID,
 		&i.FavoriteTeamName,
 		&i.FavoriteTeamShortName,
@@ -132,6 +135,7 @@ SELECT
     p.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -154,6 +158,7 @@ type GetPostBySlugRow struct {
 	AuthorID              int64              `json:"author_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -175,6 +180,7 @@ func (q *Queries) GetPostBySlug(ctx context.Context, slug string) (GetPostBySlug
 		&i.AuthorID,
 		&i.AuthorName,
 		&i.AuthorAvatarUrl,
+		&i.AuthorAvatarSeed,
 		&i.FavoriteTeamID,
 		&i.FavoriteTeamName,
 		&i.FavoriteTeamShortName,
@@ -196,6 +202,7 @@ SELECT
     p.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -224,6 +231,7 @@ type ListPostsRow struct {
 	AuthorID              int64              `json:"author_id"`
 	AuthorName            string             `json:"author_name"`
 	AuthorAvatarUrl       pgtype.Text        `json:"author_avatar_url"`
+	AuthorAvatarSeed      pgtype.Text        `json:"author_avatar_seed"`
 	FavoriteTeamID        pgtype.Int8        `json:"favorite_team_id"`
 	FavoriteTeamName      pgtype.Text        `json:"favorite_team_name"`
 	FavoriteTeamShortName pgtype.Text        `json:"favorite_team_short_name"`
@@ -251,6 +259,7 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]ListPos
 			&i.AuthorID,
 			&i.AuthorName,
 			&i.AuthorAvatarUrl,
+			&i.AuthorAvatarSeed,
 			&i.FavoriteTeamID,
 			&i.FavoriteTeamName,
 			&i.FavoriteTeamShortName,

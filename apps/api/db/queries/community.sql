@@ -12,12 +12,18 @@ UPDATE users
 SET display_name = sqlc.arg('display_name'), updated_at = NOW()
 WHERE id = sqlc.arg('id');
 
+-- name: SetAvatarSeed :exec
+UPDATE users
+SET avatar_seed = sqlc.narg('avatar_seed'), updated_at = NOW()
+WHERE id = sqlc.arg('id');
+
 -- name: GetUserByID :one
 SELECT
     u.id,
     u.email,
     u.display_name,
     u.avatar_url,
+    u.avatar_seed,
     u.favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -47,6 +53,7 @@ SELECT
     c.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -73,6 +80,7 @@ SELECT
     c.author_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,
@@ -96,6 +104,7 @@ SELECT
     c.match_id,
     u.display_name AS author_name,
     u.avatar_url AS author_avatar_url,
+    u.avatar_seed AS author_avatar_seed,
     ft.id AS favorite_team_id,
     ft.name AS favorite_team_name,
     ft.short_name AS favorite_team_short_name,

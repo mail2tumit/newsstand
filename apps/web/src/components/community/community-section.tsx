@@ -14,6 +14,7 @@ import { CommentItem } from "./comment-item";
 import { CommunityScope } from "./community-scope";
 import { threadQueryKey } from "./community-types";
 import { DisplayNameEditor } from "./display-name-editor";
+import { AnimalAvatarEditor } from "./animal-avatar-editor";
 import { FavoriteTeamPicker } from "./favorite-team-picker";
 import { MutationError, SignInPrompt } from "./mutation-error";
 import { UpvoteControl } from "./upvote-control";
@@ -98,6 +99,12 @@ function CommunitySectionInner({ target }: { target: CommunityTarget }) {
       <DisplayNameEditor user={user} returnTo={pathname} />
 
       <FavoriteTeamPicker user={user} target={target} returnTo={pathname} />
+
+      {user ? (
+        <div className="border-t border-slate-100 pt-4">
+          <AnimalAvatarEditor user={user} returnTo={pathname} />
+        </div>
+      ) : null}
 
       {threadQuery.isPending ? (
         <div aria-busy="true" className="space-y-3">

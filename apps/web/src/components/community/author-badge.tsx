@@ -1,22 +1,19 @@
 import type { CommentAuthor } from "@/lib/api/community";
 
+import { UserAvatar } from "@/components/avatar";
+
 /** Author name, avatar, and favourite Team badge, shared by posts. */
 export function AuthorBadge({ author }: { author: CommentAuthor }) {
   const team = author.favoriteTeam;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      {author.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={author.avatarUrl}
-          alt=""
-          width={24}
-          height={24}
-          referrerPolicy="no-referrer"
-          loading="lazy"
-          className="h-6 w-6 rounded-full object-cover"
-        />
-      ) : null}
+      <UserAvatar
+        displayName={author.name}
+        avatarUrl={author.avatarUrl ?? null}
+        avatarSeed={author.avatarSeed ?? null}
+        size={24}
+        className="h-6 w-6 rounded-full"
+      />
       <span className="text-sm font-semibold text-slate-900">{author.name}</span>
       {team ? (
         <span

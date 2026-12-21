@@ -52,6 +52,7 @@ type CommunityStore interface {
 	GetUserByID(ctx context.Context, id int64) (db.GetUserByIDRow, error)
 	SetFavoriteTeam(ctx context.Context, arg db.SetFavoriteTeamParams) error
 	SetDisplayName(ctx context.Context, arg db.SetDisplayNameParams) error
+	SetAvatarSeed(ctx context.Context, arg db.SetAvatarSeedParams) error
 	ListTeams(ctx context.Context) ([]db.ListTeamsRow, error)
 	ListTopLevelComments(ctx context.Context, arg db.ListTopLevelCommentsParams) ([]db.ListTopLevelCommentsRow, error)
 	ListReplies(ctx context.Context, parentIds []int64) ([]db.ListRepliesRow, error)

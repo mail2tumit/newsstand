@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/avatar-seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set (or clear, with null) the signed-in user's hidden Animal Avatar suffix */
+        put: operations["setAvatarSeed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/images": {
         parameters: {
             query?: never;
@@ -514,6 +531,8 @@ export interface components {
             name: string;
             /** Format: uri */
             avatarUrl?: string | null;
+            /** @description Hidden suffix used to generate the Animal Avatar; not part of the user's public identity. */
+            avatarSeed?: string | null;
             favoriteTeam?: components["schemas"]["Team"];
         };
         UploadImageResponse: {
@@ -526,6 +545,10 @@ export interface components {
         SetDisplayNameRequest: {
             /** @description The display name shown beside the user's comments and posts. */
             name: string;
+        };
+        SetAvatarSeedRequest: {
+            /** @description Hidden suffix to store, or null to reset to the Google profile picture. */
+            avatarSeed: string | null;
         };
         SetFavoriteTeamRequest: {
             /**
@@ -541,6 +564,8 @@ export interface components {
             name: string;
             /** Format: uri */
             avatarUrl?: string | null;
+            /** @description Hidden suffix used to generate the Animal Avatar; not part of the user's public identity. */
+            avatarSeed?: string | null;
             favoriteTeam?: components["schemas"]["Team"];
         };
         /** @description One comment; replies nest exactly one level deep. */
@@ -1003,6 +1028,48 @@ export interface operations {
                 };
             };
             /** @description Invalid name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setAvatarSeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAvatarSeedRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description Invalid suffix */
             400: {
                 headers: {
                     [name: string]: unknown;

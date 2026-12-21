@@ -107,7 +107,9 @@ type ArticleListResponse struct {
 
 // CommentAuthor A comment's or post's author, with their favourite Team as a badge when set.
 type CommentAuthor struct {
-	AvatarUrl *string `json:"avatarUrl"`
+	// AvatarSeed Hidden suffix used to generate the Animal Avatar; not part of the user's public identity.
+	AvatarSeed *string `json:"avatarSeed"`
+	AvatarUrl  *string `json:"avatarUrl"`
 
 	// FavoriteTeam One side of a fixture.
 	FavoriteTeam *Team  `json:"favoriteTeam,omitempty"`
@@ -181,8 +183,10 @@ type CreatePostRequest struct {
 
 // CurrentUser The signed-in user, as the who-am-I read reports it.
 type CurrentUser struct {
-	AvatarUrl *string             `json:"avatarUrl"`
-	Email     openapi_types.Email `json:"email"`
+	// AvatarSeed Hidden suffix used to generate the Animal Avatar; not part of the user's public identity.
+	AvatarSeed *string             `json:"avatarSeed"`
+	AvatarUrl  *string             `json:"avatarUrl"`
+	Email      openapi_types.Email `json:"email"`
 
 	// FavoriteTeam One side of a fixture.
 	FavoriteTeam *Team  `json:"favoriteTeam,omitempty"`
@@ -280,6 +284,12 @@ type ReactionRequest = map[string]any
 type ReactionState struct {
 	Count   int64 `json:"count"`
 	Upvoted bool  `json:"upvoted"`
+}
+
+// SetAvatarSeedRequest defines model for SetAvatarSeedRequest.
+type SetAvatarSeedRequest struct {
+	// AvatarSeed Hidden suffix to store, or null to reset to the Google profile picture.
+	AvatarSeed *string `json:"avatarSeed"`
 }
 
 // SetDisplayNameRequest defines model for SetDisplayNameRequest.
@@ -427,6 +437,9 @@ type WithdrawMatchReactionJSONRequestBody = ReactionRequest
 // UpsertMatchReactionJSONRequestBody defines body for UpsertMatchReaction for application/json ContentType.
 type UpsertMatchReactionJSONRequestBody = ReactionRequest
 
+// SetAvatarSeedJSONRequestBody defines body for SetAvatarSeed for application/json ContentType.
+type SetAvatarSeedJSONRequestBody = SetAvatarSeedRequest
+
 // SetDisplayNameJSONRequestBody defines body for SetDisplayName for application/json ContentType.
 type SetDisplayNameJSONRequestBody = SetDisplayNameRequest
 
@@ -501,6 +514,9 @@ type ServerInterface interface {
 	// UpsertMatchReaction Set the viewer's upvote on a match (idempotent)
 	// (PUT /api/v1/matches/{id}/reaction)
 	UpsertMatchReaction(c *gin.Context, id int64)
+	// SetAvatarSeed Set (or clear, with null) the signed-in user's hidden Animal Avatar suffix
+	// (PUT /api/v1/me/avatar-seed)
+	SetAvatarSeed(c *gin.Context)
 	// SetDisplayName Set the signed-in user's display name
 	// (PUT /api/v1/me/display-name)
 	SetDisplayName(c *gin.Context)
@@ -1109,6 +1125,19 @@ func (siw *ServerInterfaceWrapper) UpsertMatchReaction(c *gin.Context) {
 	siw.Handler.UpsertMatchReaction(c, id)
 }
 
+// SetAvatarSeed operation middleware
+func (siw *ServerInterfaceWrapper) SetAvatarSeed(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetAvatarSeed(c)
+}
+
 // SetDisplayName operation middleware
 func (siw *ServerInterfaceWrapper) SetDisplayName(c *gin.Context) {
 
@@ -1311,6 +1340,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	router.GET(options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
 	router.PUT(options.BaseURL+"/api/v1/me/display-name", wrapper.SetDisplayName)
+	router.PUT(options.BaseURL+"/api/v1/me/avatar-seed", wrapper.SetAvatarSeed)
 	router.POST(options.BaseURL+"/api/v1/me/images", wrapper.UploadImage)
 	router.PUT(options.BaseURL+"/api/v1/me/favorite-team", wrapper.SetFavoriteTeam)
 	router.GET(options.BaseURL+"/api/v1/teams", wrapper.ListTeams)

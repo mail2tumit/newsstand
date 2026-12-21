@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 
+import { UserAvatar } from "@/components/avatar";
 import { logout, signInUrl } from "@/lib/api/community";
 import { CommunityScope } from "./community-scope";
 import { CURRENT_USER_QUERY_KEY, useCurrentUser } from "./use-current-user";
@@ -39,10 +40,13 @@ function NavAuthInner() {
 
   return (
     <span className="inline-flex items-center gap-2">
-      {user.avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={user.avatarUrl} alt="" width={24} height={24} className="h-6 w-6 rounded-full object-cover" />
-      ) : null}
+      <UserAvatar
+        displayName={user.name}
+        avatarUrl={user.avatarUrl}
+        avatarSeed={user.avatarSeed}
+        size={24}
+        className="h-6 w-6 rounded-full"
+      />
       <span className="hidden max-w-32 truncate text-xs font-semibold text-slate-700 sm:inline" title={user.name}>
         {user.name}
       </span>
