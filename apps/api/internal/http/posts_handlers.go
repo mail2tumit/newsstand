@@ -32,22 +32,22 @@ func parsePostPaging(limit, offset *int) (paging, error) {
 // postRecord is the shape every post row is flattened into before mapping to
 // the API type, so the list and detail handlers share one conversion.
 type postRecord struct {
-	id           int64
-	slug         string
-	title        string
-	body         string
-	referenceURL pgtype.Text
-	imageURL     pgtype.Text
-	createdAt    pgtype.Timestamptz
-	authorID     int64
-	authorName   string
-	authorAvatar pgtype.Text
+	id               int64
+	slug             string
+	title            string
+	body             string
+	referenceURL     pgtype.Text
+	imageURL         pgtype.Text
+	createdAt        pgtype.Timestamptz
+	authorID         int64
+	authorName       string
+	authorAvatar     pgtype.Text
 	authorAvatarSeed pgtype.Text
-	favID        pgtype.Int8
-	favName      pgtype.Text
-	favShort     pgtype.Text
-	favCrest     pgtype.Text
-	favColours   pgtype.Text
+	favID            pgtype.Int8
+	favName          pgtype.Text
+	favShort         pgtype.Text
+	favCrest         pgtype.Text
+	favColours       pgtype.Text
 }
 
 func (r postRecord) toAPI() api.Post {

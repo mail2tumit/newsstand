@@ -973,10 +973,10 @@ func (s *stubStore) ListTopLevelComments(_ context.Context, arg db.ListTopLevelC
 	}
 	var rows []db.ListTopLevelCommentsRow
 	for _, c := range matched[start:end] {
-name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
+		name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 		rows = append(rows, db.ListTopLevelCommentsRow{
 			ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
-AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
+			AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 			FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 		})
 	}
@@ -992,10 +992,10 @@ func (s *stubStore) ListReplies(_ context.Context, parentIds []int64) ([]db.List
 	var rows []db.ListRepliesRow
 	for _, c := range st.comments {
 		if c.parentID.Valid && want[c.parentID.Int64] {
-name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
+			name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 			rows = append(rows, db.ListRepliesRow{
 				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
-AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
+				AuthorID: c.authorID, AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			})
 		}
@@ -1007,11 +1007,11 @@ func (s *stubStore) GetCommentByID(_ context.Context, id int64) (db.GetCommentBy
 	st := s.commState()
 	for _, c := range st.comments {
 		if c.id == id {
-name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
+			name, avatar, favID, fn, fs, fc, fcol, avatarSeed := s.commentAuthorFields(c)
 			return db.GetCommentByIDRow{
 				ID: c.id, Body: c.body, ParentID: c.parentID, EditedAt: c.editedAt, CreatedAt: c.createdAt,
 				AuthorID: c.authorID, ArticleID: c.articleID, MatchID: c.matchID,
-AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
+				AuthorName: name, AuthorAvatarUrl: avatar, AuthorAvatarSeed: avatarSeed,
 				FavoriteTeamID: favID, FavoriteTeamName: fn, FavoriteTeamShortName: fs, FavoriteTeamCrestUrl: fc, FavoriteTeamColours: fcol,
 			}, nil
 		}
