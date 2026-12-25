@@ -40,6 +40,10 @@ An Animal Avatar is a picture a User selects to display in place of their Google
 
 A Community post may carry an optional cover image. The image is uploaded by its author and stored in object storage; its URL is held on the post.
 
+## Post list
+
+A bulleted or numbered series of items inside a Community post. A Post list item may carry the same formatting as the rest of the post, but a Post list does not nest inside another item. Comments do not have Post lists.
+
 ## Comment
 
 Text a User posts on an Article or on a match. A Comment may reply to another Comment, but only one level deep: a reply cannot itself be replied to.
