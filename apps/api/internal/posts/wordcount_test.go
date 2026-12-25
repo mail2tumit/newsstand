@@ -18,6 +18,8 @@ func TestWordCount(t *testing.T) {
 		{name: "Thai under four base chars is one word", source: "ชนะ", want: 1},
 		{name: "Thai inside BBCode still counts", source: "[b]สวัสดี[/b]", want: 1},
 		{name: "mixed Thai and English", source: "Liverpool ชนะ 3-0", want: 3},
+		{name: "list tags do not count, item text does", source: "[list][*]one[*]two[/list]", want: 2},
+		{name: "numbered list tags do not count", source: "[list=1][*]one[*]two[/list]", want: 2},
 		{name: "Thai combining marks do not count as base chars", source: "กั่กั่กั่กั่", want: 1},
 	}
 

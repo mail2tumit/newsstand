@@ -236,6 +236,12 @@ function ComposerForm({ user }: { user: CurrentUser }) {
             <button type="button" onClick={() => block("[quote]Quote from another post[/quote]")} className="rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-200">
               Quote
             </button>
+            <button type="button" onClick={() => block("[list][*]item[/list]")} aria-label="Bulleted list" className="rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-200">
+              List
+            </button>
+            <button type="button" onClick={() => block("[list=1][*]item[/list]")} aria-label="Numbered list" className="rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-200">
+              1.
+            </button>
             <span className="mx-1 w-px bg-slate-300" aria-hidden="true" />
             <button type="button" onClick={() => block("[youtube]https://www.youtube.com/shorts/VIDEO_ID[/youtube]")} className="rounded-md px-2 py-1 text-sm font-medium text-red-700 hover:bg-slate-200">
               YouTube

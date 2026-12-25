@@ -173,6 +173,146 @@ export function readingMinutes(words: number): number {
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
+const LIST_TOKEN = /\[(\/\*|\*|\/?list(?:=[^\]]*)?)\]/gi;
+
+/**
+ * Splits the inside of a list block into item strings. Returns null when the
+ * markup is malformed (no [*] item, or non-whitespace text before the first
+ * item). Nested [list] blocks stay as plain text inside the item.
+ */
+function parseListItems(content: string): string[] | null {
+  const items: string[] = [];
+  let current = "";
+  let depth = 0;
+  let started = false;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  LIST_TOKEN.lastIndex = 0;
+  while ((match = LIST_TOKEN.exec(content))) {
+    const text = content.slice(lastIndex, match.index);
+    lastIndex = match.index + match[0].length;
+    const key = match[1].toLowerCase();
+    const isClosing = match[0].startsWith("[/");
+
+    if (key === "*" && depth === 0) {
+      if (!started) {
+        if ((current + text).trim() !== "") return null;
+        current = "";
+        started = true;
+      } else {
+        items.push(current + text);
+        current = "";
+      }
+      continue;
+    }
+
+    current += text;
+    if (key === "/*" && depth === 0) {
+      // Optional [/*] item close tag is accepted and ignored.
+      continue;
+    }
+    if (key.startsWith("list")) {
+      depth = isClosing ? Math.max(0, depth - 1) : depth + 1;
+    }
+    current += match[0];
+  }
+
+  if (!started) return null;
+  current += content.slice(lastIndex);
+  items.push(current);
+  return items;
+}
+
+/** Renders a list block, or returns null when it is malformed. */
+function renderListBlock(openTag: string, content: string): string | null {
+  const items = parseListItems(content);
+  if (!items) return null;
+  const ordered = /^\[list=1\]$/i.test(openTag);
+  const tag = ordered ? "ol" : "ul";
+  const listClass = ordered
+    ? "my-3 list-decimal space-y-1 pl-5"
+    : "my-3 list-disc space-y-1 pl-5";
+  const itemsHtml = items
+    .map((item) => `<li>${item.trim().replace(/\n/g, "<br />")}</li>`)
+    .join("");
+  return `<${tag} class="${listClass}">${itemsHtml}</${tag}>`;
+}
+
+interface RenderPart {
+  kind: "text" | "list";
+  html: string;
+}
+
+/** Splits formatted HTML into text parts and list blocks. */
+function splitListParts(html: string): RenderPart[] {
+  const parts: RenderPart[] = [];
+  const open = /\[list(?:=1)?\]/gi;
+  const nested = /\[\/?list(?:=[^\]]*)?\]/gi;
+  let index = 0;
+
+  while (index < html.length) {
+    open.lastIndex = index;
+    const match = open.exec(html);
+    if (!match) {
+      parts.push({ kind: "text", html: html.slice(index) });
+      break;
+    }
+
+    const start = match.index;
+    const contentStart = start + match[0].length;
+    let depth = 1;
+    let end = -1;
+    let afterEnd = -1;
+    nested.lastIndex = contentStart;
+    let tag: RegExpExecArray | null;
+    while ((tag = nested.exec(html))) {
+      if (tag[0].startsWith("[/")) {
+        depth -= 1;
+        if (depth === 0) {
+          end = tag.index;
+          afterEnd = tag.index + tag[0].length;
+          break;
+        }
+      } else {
+        depth += 1;
+      }
+    }
+
+    if (end === -1) {
+      // No closing tag: keep the rest as plain text.
+      parts.push({ kind: "text", html: html.slice(index) });
+      break;
+    }
+
+    const listHtml = renderListBlock(match[0], html.slice(contentStart, end));
+    if (!listHtml) {
+      // Malformed list markup renders as plain text.
+      parts.push({ kind: "text", html: html.slice(index, afterEnd) });
+      index = afterEnd;
+      continue;
+    }
+
+    if (start > index) {
+      parts.push({ kind: "text", html: html.slice(index, start) });
+    }
+    parts.push({ kind: "list", html: listHtml });
+    index = afterEnd;
+  }
+
+  return parts;
+}
+
+function renderParagraphs(html: string): string {
+  const trimmed = html.replace(/^\n+|\n+$/g, "");
+  if (!trimmed) return "";
+  return trimmed
+    .split(/\n{2,}/)
+    .filter((chunk) => chunk.trim() !== "")
+    .map((chunk) => `<p class="mb-3 last:mb-0">${chunk.replace(/\n/g, "<br />")}</p>`)
+    .join("");
+}
+
 /** Returns safe HTML for a raw BBCode body. Escapes all text first. */
 export function renderBbcode(source: string): string {
   let html = escapeHtml(source);
@@ -222,10 +362,9 @@ export function renderBbcode(source: string): string {
       '<blockquote class="my-2 border-l-4 border-slate-300 pl-3 text-slate-600">$1</blockquote>',
     );
 
-  // Paragraphs: split on blank lines.
-  return html
-    .split(/\n{2,}/)
-    .map((chunk) => `<p class="mb-3 last:mb-0">${chunk.replace(/\n/g, "<br />")}</p>`)
+  // Lists render at block level; other text becomes paragraphs.
+  return splitListParts(html)
+    .map((part) => (part.kind === "list" ? part.html : renderParagraphs(part.html)))
     .join("");
 }
 
